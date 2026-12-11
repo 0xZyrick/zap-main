@@ -8,7 +8,7 @@ import { sfx } from '../audio/sfx';
 import { MomentHud, CLUBS } from '../hud/moment-hud';
 import clubsData from '../data/clubs.json';
 import { Matrix } from '@babylonjs/core/Maths/math.vector';
-import { buildMatchTurn, LAYOUTS, type Layout, type MatchTimeline, type Phase } from '../director/match-director';
+import { buildMatchTurn, LAYOUTS, stageSituation, IDENTITY, type Layout, type MatchTimeline, type Phase, type StageTransform } from '../director/match-director';
 import { clockPlan, createMatch, playTurn, readsFor, safeRead } from '../rules2/engine';
 import { CHAIN, READ_IDX, READ_NAMES } from '../chain/config';
 import { BotMatch } from '../chain/bot-client';
@@ -64,13 +64,15 @@ const IDS = [...CAST, ...EXTRA_IDS];
 const EXTRAS = extrasData as unknown as Record<Layout, Record<string, { at: number[]; face: number }>>;
 const actors: Record<string, Actor> = {};
 const lay = (l: Layout) => LAYOUTS[l] as unknown as { title: string; actors: Record<string, { team: string; at: number[]; face: number }>; lanes: Record<string, { points: number[][] }>; defLanes: Record<string, { points: number[][] }>; ballStart: number[] };
+const CLAMP_N = (v: number, n: number) => Math.min(n, Math.max(-n, v));
+const LATERAL = 14, LONGITUDE = 14; // how far the staged situation may sit wide of / along the middle from where the last play died
 for (const id of IDS) {
   const a = lay('attack').actors[id] ?? lay('mid').actors[id] ?? EXTRAS.attack[id] ?? EXTRAS.mid[id];
   const gk = id === 'K' || id === 'hK';
   actors[id] = spawnKitActor(scene, assets, id, teamKit(id, YOU), new Vector3(a.at[0], 0.1, a.at[1]), a.face, { lod: !FULL.has(id), pose: gk ? 'gk_idle' : 'idle' });
 }
 const ball = makeBall(scene, new Vector3(-28, 0.22, -8)), trail = makeTrail(scene, ball), ring = makeRing(scene);
-Object.assign(app.anchors, { ball: () => ball.position, carrier: () => actors.C.node.position, defender: () => actors.dC.node.position, keeper: () => actors.K.node.position });
+Object.assign(app.anchors, { ball: () => ball.position, carrier: () => actors.C.node.position, defender: () => actors.dC.node.position, keeper: () => (stage.mirror ? actors.hK : actors.K).node.position });
 const pathSets: Record<string, ReturnType<typeof buildPaths>> = {};
 for (const l of ['mid', 'attack'] as Layout[]) { pathSets[`${l}-atk`] = buildPaths(scene, lay(l).lanes, CLUBS.you.color, { order: l === 'mid' ? ['LONG', 'DRIVE', 'WIDE'] : ['HOLD', 'FINISH', 'SPLIT'] }); pathSets[`${l}-def`] = buildPaths(scene, lay(l).defLanes, CLUBS.you.color, { defend: true, order: ['COVER', 'PRESS', 'DROP'] }); }
 const cc = new ColorCurves(); scene.imageProcessingConfiguration.colorCurves = cc; scene.imageProcessingConfiguration.colorCurvesEnabled = true; scene.imageProcessingConfiguration.isEnabled = true;
@@ -89,15 +91,32 @@ let phase: Phase & { t: number } = { name: 'broadcast', dur: timing.broadcast, s
 let hold = 0, sat = 0, satTarget = 0, stampShown = false, gainShown = false, first = true, restaged = true, faded = false, minute = 0, ended = false;
 let restartWide = true; // the full-stadium establishing shot is reserved for the match opening and restarts after a goal
 let rollTarget = new Vector3(0, 0.22, 0); // where the kickoff roll ends: frozen each broadcast so the carrier can turn to watch the ball without the ball chasing his facing
+// ---- play continuity ---------------------------------------------------------------
+// The match keeps its place on the pitch: `stage` is where this turn's situation is staged (continuity
+// from where the ball died, mirrored when they carry), `ballEnd` remembers where the last beat left the
+// ball, and `kickoff` marks real restarts (goal, half-time, kick-off) which alone stage from the centre.
+let stage: StageTransform = IDENTITY, ballEnd: Vector3 | null = null, kickoff = true, rollIn = true, rollFrom = new Vector3(-28, 0.22, -8);
 const layoutOf = (s: MatchState): Layout => (s.phase === 'MIDFIELD' ? 'mid' : 'attack');
+/** Where this turn's situation sits: the carrier picks the ball up where the last beat left it. The final
+ *  third keeps its authored distance from the goal (only the flank carries), midfield marches within band. */
+function computeStage(s: MatchState, isKickoff: boolean): StageTransform {
+  const mirror = s.possession !== YOU;
+  if (isKickoff || !ballEnd) return { mirror, dx: 0, dz: 0 };
+  const cT = lay(layoutOf(s)).actors.C.at;
+  if (s.phase === 'ATTACK') return { mirror, dx: 0, dz: CLAMP_N(ballEnd.z, LATERAL) - cT[1] };
+  const ax = mirror ? -cT[0] : cT[0];
+  return { mirror, dx: CLAMP_N(ballEnd.x, LONGITUDE) - ax, dz: CLAMP_N(ballEnd.z, LATERAL) - cT[1] };
+}
 const hud = new MomentHud(document.getElementById('hud')!, [], q.has('debug'), o => (forced = o as Read | null));
 const ORDER: Record<string, string[]> = { 'mid-atk': ['LONG', 'DRIVE', 'WIDE'], 'attack-atk': ['HOLD', 'FINISH', 'SPLIT'], 'mid-def': ['COVER', 'PRESS', 'DROP'], 'attack-def': ['COVER', 'PRESS', 'DROP'] };
 const setScore = () => hud.scoreboard(state.score.home, state.score.away, `${minute}'`);
-const fieldX = () => { const base = state.phase === 'MIDFIELD' ? 0.45 : 0.82; return state.possession === YOU ? base : 1 - base; };
 const toScreen = (p: Vector3) => { const eng = app.engine, cam = scene.activeCamera!, w = eng.getRenderWidth(), h = eng.getRenderHeight(), v = Vector3.Project(p, Matrix.Identity(), scene.getTransformMatrix(), cam.viewport.toGlobal(w, h)); return { x: Math.min(0.85, Math.max(0.15, v.x / w)), y: Math.min(0.45, Math.max(0.12, v.y / h - 0.1)) }; };
+/** The mini-map follows the STAGED play: x from the carrier's real spot on the pitch, zone from how wide he is. */
+const fieldStage = (): number => Math.min(0.9, Math.max(0.1, (actors.C.node.position.x + 52.5) / 105));
+const stageZone = (): 'LEFT' | 'CENTER' | 'RIGHT' => { const z = actors.C.node.position.z; return z < -8 ? 'LEFT' : z > 8 ? 'RIGHT' : 'CENTER'; };
 const clubOf = (s: Side) => (s === YOU ? 'you' : 'them') as 'you' | 'them';
 const setIntel = () => hud.intel(state.history[THEM].slice(-3).map(h => h.read));
-setScore(); setIntel(); hud.momentum(0); hud.field(fieldX(), state.zone);
+setScore(); setIntel(); hud.momentum(0); hud.field(fieldStage(), stageZone());
 
 try { await Promise.race([document.fonts.load('italic 800 40px "Barlow Condensed"'), new Promise(r => setTimeout(r, 1500))]); } catch { /* fall back to the system condensed font */ }
 type TurnLog = { m: number; yr: string; or: string; w: 'you' | 'them' | 'even'; g: 'you' | 'them' | null; mo: number };
@@ -113,10 +132,10 @@ hud.onEnd = () => {
   setScore(); sfx.fullTime(); postFull(state.score.home, state.score.away, 0, true);
 };
 function restage(s: MatchState): void {
-  const L = layoutOf(s), sit = lay(L), carrierSide = s.possession;
+  const L = layoutOf(s), sit = stageSituation(L, stage), carrierSide = s.possession;
   for (const id of IDS) {
-    const a = sit.actors[id] ?? EXTRAS[L][id], ac = actors[id]; ac.node.setEnabled(!!a); ac.blob.setEnabled(!!a); if (!a) continue;
-    // sides swap with possession: the carrier's team always attacks +x, so their kits follow them there
+    const a = sit.actors[id], ac = actors[id]; ac.node.setEnabled(!!a); ac.blob.setEnabled(!!a); if (!a) continue;
+    // sides swap with possession: the carrier's team always attacks the goal the play runs at, so their kits follow them there
     const side: Side = id === 'hK' ? YOU : id === 'K' ? THEM : (id === 'C' || id === 'A' || id === 'B' || id.startsWith('h')) ? carrierSide : other(carrierSide);
     ac.node.position.set(a.at[0], 0.1, a.at[1]); ac.blob.position.set(a.at[0], 0.13, a.at[1]); ac.node.rotationQuaternion = Quaternion.FromEulerAngles(0, (a.face * Math.PI) / 180, 0);
     recolorKit(ac, teamKit(id, side));
@@ -141,31 +160,38 @@ function begin(name: Phase['name']): void {
   phase = { ...base, t: 0 }; crowd.setMood(phase.mood);
   const L = layoutOf(state), mine = youCarry();
   if (name === 'broadcast') {
-    ring.progress(null); you = null; tl = null; player = null; pending = null; restage(state); hud.reveal(false); hud.stamp(false); hud.gain(false); hud.enable(false); hud.timer(null); Object.values(pathSets).forEach(p => p.show(false)); satTarget = 0; stampShown = gainShown = false;
-    const sit = lay(L); ball.position.set(sit.ballStart[0], 0.22, sit.ballStart[1]); rollTarget = fw('C'); // the carrier was just restaged facing upfield: the ball settles 0.9 m in front of his chest
+    // the stage for this turn is decided now: real restarts (kick-off, after a goal, half-time) stage from the
+    // centre, everything else continues from where the last beat actually left the ball
+    const wasKickoff = kickoff; kickoff = false; rollIn = wasKickoff;
+    stage = computeStage(state, wasKickoff);
+    ring.progress(null); you = null; tl = null; player = null; pending = null; restage(state); hud.reveal(false); hud.stamp(false); hud.gain(false); hud.enable(false); hud.timer(null); Object.values(pathSets).forEach(p => { p.setTransform(stage); p.show(false); }); satTarget = 0; stampShown = gainShown = false;
+    const sit = stageSituation(L, stage); rollFrom.set(sit.ballStart[0], 0.22, sit.ballStart[1]); rollTarget = fw('C'); // the carrier was just restaged facing upfield: the ball settles 0.9 m in front of his chest
+    if (rollIn) ball.position.copyFrom(rollFrom); else ball.position.copyFrom(rollTarget); // continuity: he already has the ball, no kick-off roll
     hud.setReads(ORDER[key()].filter(r => readsFor(state, YOU).includes(r as Read))); hud.onPick = r => pick(r as Read);
-    hud.field(fieldX(), state.zone); hud.caption(`${L === 'mid' ? 'MIDFIELD' : mine ? 'IN THEIR BOX' : 'DEFEND YOUR BOX'} · ${mine ? 'YOUR BALL' : 'THEIR BALL'}`, '', clubOf(state.possession));
-    if (first) { rig.snap('kickoff_wide'); first = false; } else if (restartWide) { rig.set('kickoff_wide'); restartWide = false; } else rig.set('wide_broadcast');
+    hud.field(fieldStage(), stageZone()); hud.caption(`${L === 'mid' ? 'MIDFIELD' : mine ? 'IN THEIR BOX' : 'DEFEND YOUR BOX'} · ${mine ? 'YOUR BALL' : 'THEIR BALL'}`, '', clubOf(state.possession));
+    if (first) { rig.snap('kickoff_wide', stage.mirror); first = false; } else if (restartWide) { rig.set('kickoff_wide', stage.mirror); restartWide = false; } else rig.set('wide_broadcast', stage.mirror);
   }
-  if (name === 'freeze') { rig.set(mine ? 'behind_carrier' : 'behind_defender'); hud.caption(mine ? 'YOU HAVE THE BALL' : 'THEY ARE COMING', '', clubOf(state.possession)); satTarget = -40; }
+  if (name === 'freeze') { rig.set(mine ? 'behind_carrier' : 'behind_defender', !mine); hud.caption(mine ? 'YOU HAVE THE BALL' : 'THEY ARE COMING', '', clubOf(state.possession)); satTarget = -40; }
   if (name === 'commit') {
-    const o = readsFor(state, THEM); if (!chainMatch) opp = forced && o.includes(forced) ? forced : oppRead(state); rig.set(mine ? 'commit_creep' : 'commit_defend2');
+    const o = readsFor(state, THEM); if (!chainMatch) opp = forced && o.includes(forced) ? forced : oppRead(state); rig.set(mine ? 'commit_creep' : 'commit_defend2', !mine);
     pathSets[key()].show(true, readsFor(state, YOU) as string[]); hud.enable(true); hud.prompt(mine ? 'Pick your read' : 'Read their move'); satTarget = -10;
   }
   if (name === 'lock') { rig.punch(0.06); hud.timer(null); ring.progress(null); }
   if (name === 'reveal') { const rr = pending!.result, winner = rr.base === 'neutral' ? 'even' : ((rr.base === 'win' ? rr.carrier : other(rr.carrier)) === YOU ? 'you' : 'them'); hud.reveal(true, you!, opp, winner as 'you' | 'them' | 'even'); hud.caption('THE BLUFF IS CALLED', '', 'you', 1000); hold = timing.hitstopReveal; satTarget = 0; crowd.setMood(0.8); }
   if (name === 'consequence') {
     hud.reveal(false); Object.values(pathSets).forEach(p => p.show(false)); const b = tl!.beat; hud.caption(b.caption, b.tone, clubOf(pending!.result.carrier), b.dur * 1000 - 300);
-    player = new BeatPlayer(actors, ball, b, { punch: a => rig.punch(a), wipe: () => hud.wipe(), hitstop: () => {}, shot: s => rig.set(s) }, lay(tl!.layout).actors);
+    player = new BeatPlayer(actors, ball, b, { punch: a => rig.punch(a), wipe: () => hud.wipe(), hitstop: () => {}, shot: s => rig.set(s, tl!.stage.mirror) }, stageSituation(tl!.layout, tl!.stage).actors);
   }
   if (name === 'replay') {
     hud.moment(false); hud.stamp(false); hud.gain(false); hud.burst(false); hud.wipe(); restage(state); skipReplay = false;
-    const b = tl!.beat, st = lay(tl!.layout); ball.position.set(st.ballStart[0], 0.22, st.ballStart[1]); phase.dur = b.dur / REPLAY_SPEED + 0.5; crowd.setMood(0.7);
-    player = new BeatPlayer(actors, ball, b, { punch: () => {}, wipe: () => hud.wipe(), hitstop: () => {}, shot: s => rig.set(s === 'behind_carrier' || s === 'behind_ball_low' ? 'replay_side' : s) }, st.actors);
-    rig.snap('replay_side'); hud.replay(true, clubOf(pending!.result.carrier), () => (skipReplay = true));
+    const b = tl!.beat, st = stageSituation(tl!.layout, tl!.stage); ball.position.set(st.ballStart[0], 0.22, st.ballStart[1]); phase.dur = b.dur / REPLAY_SPEED + 0.5; crowd.setMood(0.7);
+    player = new BeatPlayer(actors, ball, b, { punch: () => {}, wipe: () => hud.wipe(), hitstop: () => {}, shot: s => rig.set(s === 'behind_carrier' || s === 'behind_ball_low' ? 'replay_side' : s, tl!.stage.mirror) }, st.actors);
+    rig.snap('replay_side', tl!.stage.mirror); hud.replay(true, clubOf(pending!.result.carrier), () => (skipReplay = true));
   }
   if (name === 'reset') {
-    const r = pending!.result; logTurn(r); state = pending!.next; minute = r.minute; hud.fade(!r.fullTime); faded = false; restaged = false; rig.set('wide_broadcast'); player = null; // the beat is over: the carrier faces the resting ball again
+    const r = pending!.result; ballEnd = ball.position.clone(); // where this play actually died: the next situation stages from here
+    logTurn(r); state = pending!.next; minute = r.minute; kickoff = r.goal || r.halfTime; stage = computeStage(state, kickoff); // a goal or half-time is a real restart, everything else carries on
+    hud.fade(!r.fullTime); faded = false; restaged = false; rig.set('wide_broadcast', stage.mirror); player = null; // the beat is over: the carrier faces the resting ball again
     if (r.goal) restartWide = true; // a restart deserves the establishing view once
     hud.momentum(state.teams[YOU].momentum); setIntel(); setScore();
     if (r.fullTime) {
@@ -189,11 +215,11 @@ function pick(r: Read): void {
       if (ended) return; // left early or failed while the bot was answering
       opp = READ_NAMES[awayRead] as Read;
       const next = playTurn(state, { [YOU]: mine2, [THEM]: opp } as Record<Side, Read>, { roll: roll10 / 10, zoneBit });
-      pending = next; tl = buildMatchTurn(next.result, YOU);
+      pending = next; tl = buildMatchTurn(next.result, YOU, stage);
     }).catch(chainFail);
     return;
   }
-  const reads = { [YOU]: r, [THEM]: opp } as Record<Side, Read>; pending = playTurn(state, reads); tl = buildMatchTurn(pending.result, YOU); begin('lock');
+  const reads = { [YOU]: r, [THEM]: opp } as Record<Side, Read>; pending = playTurn(state, reads); tl = buildMatchTurn(pending.result, YOU, stage); begin('lock');
 }
 
 function gainText(): string {
@@ -213,7 +239,7 @@ function update(dt: number): void {
   if (hold > 0) { hold -= dt; return; }
   phase.t += dt; const p = phase, f = Math.min(1, p.t / p.dur);
   if (!player) faceCarrier(dt); // the carrier tracks the ball in every phase the beat player is not animating
-  if (p.name === 'broadcast') { const s = lay(layoutOf(state)).ballStart, k = 1 - (1 - f) * (1 - f); ball.position.set(s[0] + (rollTarget.x - s[0]) * k, 0.22, s[1] + (rollTarget.z - s[1]) * k); }
+  if (p.name === 'broadcast' && rollIn) { const s = rollFrom, k = 1 - (1 - f) * (1 - f); ball.position.set(s.x + (rollTarget.x - s.x) * k, 0.22, s.z + (rollTarget.z - s.z) * k); } // the kick-off roll only happens on real restarts; on continuity turns the ball is already at his feet
   if (p.name === 'commit') { hud.timer(1 - f); ring.progress(1 - f); if (auto && p.t > 1.0) pick(auto); }
   if (p.name === 'replay' && player) { const done = player.update(dt * REPLAY_SPEED); if (skipReplay || (done && p.t >= p.dur)) { skipReplay = false; hud.replay(false); hud.wipe(); begin('reset'); } return; }
   if (p.name === 'consequence' && player && tl) {
