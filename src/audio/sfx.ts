@@ -9,7 +9,7 @@ const bedLevel = () => 0.12 + 0.38 * target * target;
 function boot(): void {
   if (ctx || muted) return;
   const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext; if (!AC) return;
-  ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.85; master.connect(ctx.destination); bed = ctx.createGain(); bed.gain.value = 0; bed.connect(master);
+  ctx = new AC(); master = ctx.createGain(); master.gain.value = 0.4; master.connect(ctx.destination); bed = ctx.createGain(); bed.gain.value = 0; bed.connect(master);
   for (const n of FILES) void fetch(`/audio/${n}.mp3`).then(r => r.arrayBuffer()).then(b => ctx!.decodeAudioData(b)).then(buf => { buffers[n] = buf; if (n === 'crowd') startBed(buf); }).catch(() => { /* a missing sound never stops the match */ });
 }
 /** The crowd loop comes in loud for kick-off, then settles to the stadium mood. */
