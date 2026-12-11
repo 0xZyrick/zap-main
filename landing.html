@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B1428">
+<title>ZAP — Play different. Football mind-games in the Starknet League.</title>
+<meta name="description" content="ZAP is a football mind-game: read the duel, commit your play before your rival does, and swing the momentum. Eight clubs, seven matchdays, one Starknet League season. Play free, no wallet needed.">
+<meta property="og:title" content="ZAP — Play different">
+<meta property="og:description" content="Football mind-games in the Starknet League. Eight community clubs, seven matchdays, five seconds per read.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="/art/stadium-blue.jpg">
+<link rel="icon" type="image/png" href="/brand/zap-icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,500;0,600;0,700;1,700&display=swap" rel="stylesheet">
+</head>
+<body>
+<div id="app">
+
+  <!-- ===== top bar ===== -->
+  <header class="ltop" id="top">
+    <a class="mark" href="#top" aria-label="ZAP home"><img src="/brand/zap-wordmark-light.png" alt="ZAP" draggable="false"></a>
+    <nav class="lnav" aria-label="Sections">
+      <a href="#how">How to play</a><a href="#clubs">Clubs</a><a href="#shots">In action</a><a href="#league">League</a><a href="#faq">FAQ</a>
+    </nav>
+    <a class="btn sm" href="/app.html" data-cta="nav">Play free</a>
+  </header>
+
+  <!-- ===== hero: matchday over the night stadium ===== -->
+  <section class="hero" id="hero" data-sec="hero">
+    <div class="hero-in">
+      <div class="copy">
+        <span class="kicker">Starknet League · Season 01</span>
+        <h1>Read the game.<br><em>Play different.</em></h1>
+        <p>ZAP is football reduced to its sharpest moment: you and your rival commit a read at the same time, five seconds on the clock. Win the duels, swing the momentum, take your club through a seven-match season.</p>
+        <div class="cta-row">
+          <a class="btn" href="/app.html" data-cta="hero">Play free now</a>
+          <a class="btn ghost" href="#shots" data-cta="hero-see">See it in action</a>
+        </div>
+        <ul class="statline" aria-label="Season facts">
+          <li><b>8</b><span>clubs</span></li>
+          <li><b>7</b><span>matchdays</span></li>
+          <li><b>5s</b><span>to commit</span></li>
+          <li><b>90'</b><span>per match</span></li>
+        </ul>
+      </div>
+      <!-- matchday ticket, same construction as the in-game fixture card -->
+      <aside class="ticket" aria-label="Next matchday">
+        <header><span class="kicker">Matchday 01</span><span>Starknet League · 1 of 7</span></header>
+        <div class="fx-split">
+          <div class="bg a" style="--c:#2455D6"></div><div class="bg b" style="--c:#2454B8"></div>
+          <div class="fx-row">
+            <div class="fx-side a"><span class="crest-slot" data-club="avnu" data-size="92"></span><b>AVNU</b><span class="tag">You</span></div>
+            <div class="fx-v">vs</div>
+            <div class="fx-side b"><span class="crest-slot" data-club="braavos" data-size="92"></span><b>BRAAVOS</b><span class="tag">Defensive</span></div>
+          </div>
+        </div>
+        <footer>
+          <div class="fx-info"><b>Opening day</b><span>4-3-3 · Aggressive build-up</span></div>
+          <a class="btn play" href="/app.html" data-cta="ticket">Play match</a>
+        </footer>
+      </aside>
+    </div>
+    <img class="hero-player" src="/shots/player-hero.png" alt="ZAP kitted player" draggable="false" onerror="this.remove()">
+  </section>
+
+  <!-- ===== LED board ticker ===== -->
+  <div class="led" aria-hidden="true"><div class="led-in">
+    <span>Play different</span><i>•</i><span>Starknet League · Season 01</span><i>•</i><span>Eight clubs · Seven matchdays</span><i>•</i><span>Commit your read</span><i>•</i><span>Swing the momentum</span><i>•</i>
+    <span>Play different</span><i>•</i><span>Starknet League · Season 01</span><i>•</i><span>Eight clubs · Seven matchdays</span><i>•</i><span>Commit your read</span><i>•</i><span>Swing the momentum</span><i>•</i>
+  </div></div>
+
+  <!-- ===== how it works: the chalk board ===== -->
+  <section class="how" id="how" data-sec="how">
+    <div class="sec-head">
+      <span class="kicker">How to play</span>
+      <h2>Ninety minutes, distilled to <em>one decision</em>.</h2>
+      <p>Every turn is a duel. You commit a read; your rival commits one at the same instant. Same read stops the attack — different read decides who owns the momentum.</p>
+    </div>
+    <ol class="steps">
+      <li class="step"><em>01</em><h3>Pick your club</h3><p>Eight community-made clubs, each with its own kit, style and habits. Sign in with Google or email — your Starknet address is created quietly in the background.</p></li>
+      <li class="step"><em>02</em><h3>Commit your read</h3><p>Drive, go long, play wide, finish, split, hold. On the ball you attack; off it you press, cover or drop. Five seconds, one tap, no take-backs.</p></li>
+      <li class="step"><em>03</em><h3>Swing the momentum</h3><p>Win duels and the crowd lifts you — chances stack towards a goal. Lose too many and your rival buries theirs. The meter never lies.</p></li>
+    </ol>
+    <div class="reads" aria-label="The nine reads">
+      <span>Drive</span><span>Long</span><span>Wide</span><span>Finish</span><span>Split</span><span>Hold</span><span>Press</span><span>Cover</span><span>Drop</span>
+    </div>
+  </section>
+
+  <!-- ===== the clubs ===== -->
+  <section class="clubs" id="clubs" data-sec="clubs">
+    <div class="sec-head">
+      <span class="kicker">The clubs</span>
+      <h2>Eight clubs. <em>One league.</em></h2>
+      <p>Community-made teams in the spirit of the ecosystem — not official ones. Every crest, kit and style is drawn by the game.</p>
+    </div>
+    <div class="club-grid" id="clubGrid"></div>
+    <p class="note">Community-made game. Not affiliated with or endorsed by the projects named.</p>
+  </section>
+
+  <!-- ===== see it in action: real screenshots ===== -->
+  <section class="shots" id="shots" data-sec="shots">
+    <div class="sec-head">
+      <span class="kicker">In action</span>
+      <h2>Built phone-first. <em>Plays everywhere.</em></h2>
+      <p>Real captures from the game — the hub, the match engine and the same screen on your phone.</p>
+    </div>
+    <div class="shot-desktop">
+      <figure class="shot wide"><img src="/shots/hub-desktop.png" alt="ZAP hub — matchday home on desktop" loading="lazy" onerror="this.closest('figure').classList.add('missing')"><figcaption>Matchday hub — desktop</figcaption></figure>
+      <figure class="shot wide"><img src="/shots/match-desktop.png" alt="ZAP match engine — live 3D stadium on desktop" loading="lazy" onerror="this.closest('figure').classList.add('missing')"><figcaption>Match engine — desktop</figcaption></figure>
+    </div>
+    <div class="shot-mobiles">
+      <figure class="shot phone"><img src="/shots/lobby-mobile.png" alt="ZAP lobby on mobile" loading="lazy" onerror="this.closest('figure').classList.add('missing')"><figcaption>Lobby — mobile</figcaption></figure>
+      <figure class="shot phone"><img src="/shots/match-mobile.png" alt="ZAP match on mobile" loading="lazy" onerror="this.closest('figure').classList.add('missing')"><figcaption>Match engine — mobile</figcaption></figure>
+      <figure class="shot phone"><img src="/shots/versus-mobile.png" alt="ZAP versus screen on mobile — club colours split by a lightning bolt" loading="lazy" onerror="this.closest('figure').classList.add('missing')"><figcaption>Versus — mobile</figcaption></figure>
+    </div>
+  </section>
+
+  <!-- ===== league + season pass: printed records over carbon ===== -->
+  <section class="league" id="league" data-sec="league">
+    <div class="sec-head">
+      <span class="kicker">The league</span>
+      <h2>One season. <em>Seven matchdays.</em></h2>
+      <p>Free play gets you two quick matches a day. A season pass — free for now — puts you in the Starknet League: your own club, a real schedule, a live table and results recorded on chain.</p>
+    </div>
+    <div class="league-grid">
+      <article class="paper pass">
+        <div class="mast"><span>Season pass</span><span>Season 01</span></div>
+        <div class="hl">Join the Starknet League</div>
+        <ul>
+          <li>Pick one of the eight clubs and keep it all season</li>
+          <li>Seven matchdays against every style in the league</li>
+          <li>Full-time report: duels, momentum swing, most used read</li>
+          <li>Results recorded on Starknet — your Starknet address is made for you at sign-in</li>
+        </ul>
+        <a class="btn" href="/app.html" data-cta="league">Join free</a>
+        <small>No card. No gas. Sign in with Google or email.</small>
+      </article>
+      <article class="paper free">
+        <div class="mast"><span>Free play</span><span>No sign-in</span></div>
+        <div class="hl">Two matches a day</div>
+        <ul>
+          <li>Quick matches with clubs drawn for you</li>
+          <li>Same engine, same five-second reads</li>
+          <li>Refills daily — join the league whenever you are ready</li>
+        </ul>
+        <a class="btn ghost" href="/app.html" data-cta="league-free">Play free</a>
+        <small>Practice account if you skip sign-in.</small>
+      </article>
+    </div>
+  </section>
+
+  <!-- ===== faq ===== -->
+  <section class="faq" id="faq" data-sec="faq">
+    <div class="sec-head">
+      <span class="kicker">Questions</span>
+      <h2>Before you <em>kick off</em>.</h2>
+    </div>
+    <div class="faq-list">
+      <details><summary>Is ZAP free?</summary><p>Yes. Free play is two quick matches a day, no account needed. The season pass is free for now too — it exists so your club, season and recorded results belong to you.</p></details>
+      <details><summary>Do I need a wallet to play?</summary><p>No. Sign in with Google or email and a Starknet address is created for you in the background. You never handle keys or gas; you just play.</p></details>
+      <details><summary>What is Starknet?</summary><p>A Layer-2 network where the league's on-chain parts run: your address and recorded match results. If none of that interests you, it stays invisible.</p></details>
+      <details><summary>How does a match actually work?</summary><p>Each turn, you and your rival commit one read at the same time — five seconds on the clock. Same read stops the attack; otherwise the winner is decided by the matchup, and momentum builds towards chances and goals until full time.</p></details>
+      <details><summary>Which devices are supported?</summary><p>ZAP is built phone-first and plays in any modern browser — install nothing. On desktop you get the wide broadcast view; on a phone the same match reflows around your thumb.</p></details>
+      <details><summary>Is this affiliated with the projects named?</summary><p>No. ZAP is a community-made game. The clubs are homages, not official teams — not affiliated with or endorsed by the projects named.</p></details>
+    </div>
+    <div class="final-cta">
+      <img src="/brand/zap-wordmark-light.png" alt="ZAP" draggable="false">
+      <a class="btn" href="/app.html" data-cta="final">Play different — free</a>
+    </div>
+  </section>
+
+  <!-- ===== footer ===== -->
+  <footer class="lfoot">
+    <div class="foot-in">
+      <img class="mark" src="/brand/zap-wordmark-light.png" alt="ZAP" draggable="false">
+      <p>Football mind-games in the Starknet League. <a href="/app.html">Play free</a> · <a href="#how">How to play</a> · <a href="#clubs">Clubs</a></p>
+      <p class="fine">Community-made game. Not affiliated with or endorsed by the projects named.</p>
+      <div class="partner"><span>Stadium partner</span><img src="/sponsors/zyrick.png" alt="Zyrick" loading="lazy" onerror="this.parentElement.remove()"></div>
+    </div>
+  </footer>
+
+</div>
+<script type="module" src="/src/landing/main.ts"></script>
+</body>
+</html>

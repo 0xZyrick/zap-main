@@ -1,0 +1,247 @@
+import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector';
+import { ColorCurves } from '@babylonjs/core/Materials/colorCurves';
+import { createStadiumScene, type Tier } from './stadium-scene';
+import { loadKitAssets, spawnKitActor, makeBall, makeTrail, makeRing, recolorKit, type Actor } from './actors';
+import { buildPaths } from './paths';
+import { BeatPlayer } from './beat-player';
+import { sfx } from '../audio/sfx';
+import { MomentHud, CLUBS } from '../hud/moment-hud';
+import clubsData from '../data/clubs.json';
+import { Matrix } from '@babylonjs/core/Maths/math.vector';
+import { buildMatchTurn, LAYOUTS, type Layout, type MatchTimeline, type Phase } from '../director/match-director';
+import { clockPlan, createMatch, playTurn, readsFor, safeRead } from '../rules2/engine';
+import { CHAIN, READ_IDX, READ_NAMES } from '../chain/config';
+import { BotMatch } from '../chain/bot-client';
+import { saveTranscript } from '../chain/transcript';
+import { FORMATIONS } from '../rules2/formations';
+import type { FormationId } from '../rules2/types';
+import { chooseRead } from '../rules2/ai';
+import { clubById } from '../data/ecosystems';
+import { clubRead, teamOf } from '../league/styles';
+import { other, type MatchState, type Read, type Side, type TurnResult } from '../rules2/types';
+import { KITS, SKIN_TONES, HAIR_COLOURS, type Kit } from './remy';
+import extrasData from '../data/extras.json';
+import { SITUATION as _unused } from '../director/director';
+import timing from '../data/moment-timing.json';
+void _unused;
+
+const q = new URLSearchParams(location.search);
+const autoTier = (): Tier => ((navigator as { deviceMemory?: number }).deviceMemory ?? 4) <= 3 || navigator.hardwareConcurrency <= 4 ? 'low' : 'high';
+const tier: Tier = q.get('tier') === 'low' ? 'low' : q.get('tier') === 'high' ? 'high' : autoTier();
+const manual = q.has('manual'), YOU: Side = 'home', THEM: Side = 'away', seed0 = Number(q.get('seed') ?? 1 + Math.floor(Math.random() * 1e6));
+// On-chain matches (the app passes cm = the chain match id): the contract plays half-time after turn 10, so use a seed whose clock agrees. The roll and the zone coin come from both salts.
+const chainId = q.get('cm');
+let seed = seed0; if (chainId) while (clockPlan(seed).halfTurn !== 10) seed++;
+const loading = document.getElementById('loading')!;
+
+const app = await createStadiumScene(document.getElementById('view') as HTMLCanvasElement, { tier, manual, sponsorUrl: 'auto', onProgress: s => (loading.textContent = `LOADING ${s.toUpperCase()}`) });
+const { scene, rig, crowd } = app;
+{ const sm = crowd.setMood.bind(crowd); crowd.setMood = (v: number) => { sm(v); sfx.mood(v); }; }
+
+// ---- kits: club colour only on the clothing, normal skin tones, squad numbers ----------------
+const lum = (h: string) => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return 0.299 * r + 0.587 * g + 0.114 * b; };
+const NUMBERS: Record<string, number> = { C: 10, A: 9, B: 7, dC: 6, dW: 11, dL: 4, K: 1, hK: 1, hD1: 2, hD2: 3, hD3: 4, hD4: 5, hM1: 6, hM2: 8, hS1: 11, aD1: 2, aD2: 3, aD3: 5, aD4: 8, aF1: 7, aF2: 9, aF3: 14 };
+const hash = (s: string) => [...s].reduce((a, c) => ((a * 33 + c.charCodeAt(0)) >>> 0), 5381);
+const GK_HOME: Kit = { ...KITS.keeper(), number: 1 }; // lime, guards the -x goal
+const GK_AWAY: Kit = { ...KITS.keeper(), jersey: clubsData.keeper, socks: clubsData.keeper, number: 1 }; // orange, guards the +x goal
+/** Kits are side-mapped, and the sides swap with possession (see restage). Skin, hair and build vary per player. */
+function teamKit(id: string, side: Side): Kit {
+  if (id === 'hK') return GK_HOME;
+  if (id === 'K') return GK_AWAY;
+  const club = side === YOU ? CLUBS.you.color : CLUBS.them.color, h = hash(id);
+  const base = side === YOU
+    ? { jersey: club, shorts: '#0B1428', socks: club, boots: '#111418', trim: '#FFFFFF', sole: '#ECEBE4', numberColour: '#FFFFFF' }
+    : { jersey: club, shorts: '#F1EEE4', socks: club, boots: '#111418', trim: '#0B1428', sole: '#0B1428', numberColour: lum(club) > 150 ? '#0B1428' : '#FFFFFF' };
+  return { ...base, number: NUMBERS[id] ?? 12, skin: SKIN_TONES[h % SKIN_TONES.length], hair: HAIR_COLOURS[(h >> 3) % HAIR_COLOURS.length], bald: (h >> 6) % 5 === 0, height: 0.96 + ((h >> 9) % 9) / 100, width: 0.96 + ((h >> 12) % 7) / 100 };
+}
+
+const assets = await loadKitAssets(scene);
+// 11 v 11: the seven cast actors perform the beats (positions from situation2.json), the other 15 hold
+// their formation spots (src/data/extras.json) so the pitch reads as a full match, not a 5-a-side drill.
+const CAST = ['C', 'A', 'B', 'dC', 'dW', 'dL', 'K'], FULL = new Set(['C', 'dC']);
+const EXTRA_IDS = ['hK', 'hD1', 'hD2', 'hD3', 'hD4', 'hM1', 'hM2', 'hS1', 'aD1', 'aD2', 'aD3', 'aD4', 'aF1', 'aF2', 'aF3'];
+const IDS = [...CAST, ...EXTRA_IDS];
+const EXTRAS = extrasData as unknown as Record<Layout, Record<string, { at: number[]; face: number }>>;
+const actors: Record<string, Actor> = {};
+const lay = (l: Layout) => LAYOUTS[l] as unknown as { title: string; actors: Record<string, { team: string; at: number[]; face: number }>; lanes: Record<string, { points: number[][] }>; defLanes: Record<string, { points: number[][] }>; ballStart: number[] };
+for (const id of IDS) {
+  const a = lay('attack').actors[id] ?? lay('mid').actors[id] ?? EXTRAS.attack[id] ?? EXTRAS.mid[id];
+  const gk = id === 'K' || id === 'hK';
+  actors[id] = spawnKitActor(scene, assets, id, teamKit(id, YOU), new Vector3(a.at[0], 0.1, a.at[1]), a.face, { lod: !FULL.has(id), pose: gk ? 'gk_idle' : 'idle' });
+}
+const ball = makeBall(scene, new Vector3(-28, 0.22, -8)), trail = makeTrail(scene, ball), ring = makeRing(scene);
+Object.assign(app.anchors, { ball: () => ball.position, carrier: () => actors.C.node.position, defender: () => actors.dC.node.position, keeper: () => actors.K.node.position });
+const pathSets: Record<string, ReturnType<typeof buildPaths>> = {};
+for (const l of ['mid', 'attack'] as Layout[]) { pathSets[`${l}-atk`] = buildPaths(scene, lay(l).lanes, CLUBS.you.color, { order: l === 'mid' ? ['LONG', 'DRIVE', 'WIDE'] : ['HOLD', 'FINISH', 'SPLIT'] }); pathSets[`${l}-def`] = buildPaths(scene, lay(l).defLanes, CLUBS.you.color, { defend: true, order: ['COVER', 'PRESS', 'DROP'] }); }
+const cc = new ColorCurves(); scene.imageProcessingConfiguration.colorCurves = cc; scene.imageProcessingConfiguration.colorCurvesEnabled = true; scene.imageProcessingConfiguration.isEnabled = true;
+cc.highlightsHue = 42; cc.highlightsDensity = 18; cc.highlightsSaturation = 12; cc.shadowsHue = 232; cc.shadowsDensity = 22; cc.shadowsSaturation = 14; // static grade: warm highlights, cool shadows, kept subtle
+
+// ---- match state (rules v2) -----------------------------------------
+const formation = q.get('form') as FormationId | null, embedded = window.parent !== window; // inside the app shell the shell shows the result card
+const rival = q.has('club') ? clubById(q.get('opp')) : null; // league match: the opponent brings its own strength and style
+const oppRead = (s: MatchState): Read => (rival ? clubRead(s, THEM, rival) : chooseRead(s, THEM));
+/** On-chain match: the bot plays the away side through commit and reveal, and the signed transcript is kept for settle_match. */
+const chainMatch = chainId && CHAIN.botUrl ? new BotMatch({ botUrl: CHAIN.botUrl, matchId: BigInt(chainId), player: BigInt(q.get('cp') ?? '0') }) : null;
+const chainFail = (e: unknown): void => { console.error('chain', e); if (ended) return; ended = true; if (embedded) window.parent.postMessage({ zap: 'chainerror', message: String((e as Error)?.message ?? e) }, location.origin); };
+let state: MatchState = createMatch(seed, { ...(formation && formation in FORMATIONS ? { home: { formation } } : {}), ...(rival ? { away: teamOf(rival) } : {}) }), pending: { next: MatchState; result: TurnResult } | null = null, tl: MatchTimeline | null = null, player: BeatPlayer | null = null;
+let forced: Read | null = (q.get('opp') as Read) || null, auto: Read | null = (q.get('auto') as Read) || null, you: Read | null = null, opp: Read = 'COVER';
+let phase: Phase & { t: number } = { name: 'broadcast', dur: timing.broadcast, shot: 'wide_broadcast', mood: 0.35, t: 0 };
+let hold = 0, sat = 0, satTarget = 0, stampShown = false, gainShown = false, first = true, restaged = true, faded = false, minute = 0, ended = false;
+let restartWide = true; // the full-stadium establishing shot is reserved for the match opening and restarts after a goal
+let rollTarget = new Vector3(0, 0.22, 0); // where the kickoff roll ends: frozen each broadcast so the carrier can turn to watch the ball without the ball chasing his facing
+const layoutOf = (s: MatchState): Layout => (s.phase === 'MIDFIELD' ? 'mid' : 'attack');
+const hud = new MomentHud(document.getElementById('hud')!, [], q.has('debug'), o => (forced = o as Read | null));
+const ORDER: Record<string, string[]> = { 'mid-atk': ['LONG', 'DRIVE', 'WIDE'], 'attack-atk': ['HOLD', 'FINISH', 'SPLIT'], 'mid-def': ['COVER', 'PRESS', 'DROP'], 'attack-def': ['COVER', 'PRESS', 'DROP'] };
+const setScore = () => hud.scoreboard(state.score.home, state.score.away, `${minute}'`);
+const fieldX = () => { const base = state.phase === 'MIDFIELD' ? 0.45 : 0.82; return state.possession === YOU ? base : 1 - base; };
+const toScreen = (p: Vector3) => { const eng = app.engine, cam = scene.activeCamera!, w = eng.getRenderWidth(), h = eng.getRenderHeight(), v = Vector3.Project(p, Matrix.Identity(), scene.getTransformMatrix(), cam.viewport.toGlobal(w, h)); return { x: Math.min(0.85, Math.max(0.15, v.x / w)), y: Math.min(0.45, Math.max(0.12, v.y / h - 0.1)) }; };
+const clubOf = (s: Side) => (s === YOU ? 'you' : 'them') as 'you' | 'them';
+const setIntel = () => hud.intel(state.history[THEM].slice(-3).map(h => h.read));
+setScore(); setIntel(); hud.momentum(0); hud.field(fieldX(), state.zone);
+
+try { await Promise.race([document.fonts.load('italic 800 40px "Barlow Condensed"'), new Promise(r => setTimeout(r, 1500))]); } catch { /* fall back to the system condensed font */ }
+type TurnLog = { m: number; yr: string; or: string; w: 'you' | 'them' | 'even'; g: 'you' | 'them' | null; mo: number };
+const turnLog: TurnLog[] = [];
+const logTurn = (r: TurnResult): void => { const mine = r.carrier === YOU; turnLog.push({ m: r.minute, yr: mine ? r.atkRead : r.defRead, or: mine ? r.defRead : r.atkRead, w: r.base === 'neutral' ? 'even' : (r.base === 'win' ? r.carrier : other(r.carrier)) === YOU ? 'you' : 'them', g: r.goal ? (r.carrier === YOU ? 'you' : 'them') : null, mo: r.momentumDelta[YOU] }); };
+const postFull = (h: number, a: number, stoppage: number, early: boolean): void => { const reads = { you: state.history[YOU].map(x => x.read), them: state.history[THEM].map(x => x.read) }; if (embedded) window.parent.postMessage({ zap: 'fulltime', you: h, them: a, stoppage, reads, turns: turnLog, seed, early, chain: !!chainMatch && !early }, location.origin); };
+/** Leaving early must not bank a lead in the league: the rest of the match is played out at once, with your picks made at random. */
+hud.onEnd = () => {
+  if (ended) return; ended = true; hud.timer(null); ring.follow(null); hud.banner('');
+  const play = (r: TurnResult, next: MatchState) => { logTurn(r); state = next; minute = r.minute; };
+  if (pending && !['broadcast', 'freeze', 'commit', 'reset'].includes(phase.name)) play(pending.result, pending.next); // a pick already made stands
+  while (!state.finished) { const mine = readsFor(state, YOU), turn = playTurn(state, { [YOU]: mine[Math.floor(Math.random() * mine.length)], [THEM]: oppRead(state) } as Record<Side, Read>); play(turn.result, turn.next); }
+  setScore(); sfx.fullTime(); postFull(state.score.home, state.score.away, 0, true);
+};
+function restage(s: MatchState): void {
+  const L = layoutOf(s), sit = lay(L), carrierSide = s.possession;
+  for (const id of IDS) {
+    const a = sit.actors[id] ?? EXTRAS[L][id], ac = actors[id]; ac.node.setEnabled(!!a); ac.blob.setEnabled(!!a); if (!a) continue;
+    // sides swap with possession: the carrier's team always attacks +x, so their kits follow them there
+    const side: Side = id === 'hK' ? YOU : id === 'K' ? THEM : (id === 'C' || id === 'A' || id === 'B' || id.startsWith('h')) ? carrierSide : other(carrierSide);
+    ac.node.position.set(a.at[0], 0.1, a.at[1]); ac.blob.position.set(a.at[0], 0.13, a.at[1]); ac.node.rotationQuaternion = Quaternion.FromEulerAngles(0, (a.face * Math.PI) / 180, 0);
+    recolorKit(ac, teamKit(id, side));
+    ac.remy?.play(id === 'K' || id === 'hK' ? 'gk_idle' : 'idle', { at: 0.12 });
+  }
+}
+const fw = (id: string) => new Vector3(actors[id].node.position.x + 0.9, 0.22, actors[id].node.position.z);
+/** The ball carrier always faces the ball: he watches a pass travel toward him and keeps it in
+ *  front of his chest once it is at his feet. Not applied while the beat player directs him. */
+function faceCarrier(dt: number): void {
+  const a = actors['C']; if (!a?.node.isEnabled()) return;
+  const dx = ball.position.x - a.node.position.x, dz = ball.position.z - a.node.position.z;
+  if (Math.hypot(dx, dz) < 0.05) return; // standing on the ball spot
+  const q = Quaternion.FromEulerAngles(0, Math.atan2(dx, dz), 0);
+  a.node.rotationQuaternion = Quaternion.Slerp(a.node.rotationQuaternion ?? q, q, Math.min(1, dt * 7));
+}
+const youCarry = () => state.possession === YOU;
+const key = () => `${layoutOf(state)}-${youCarry() ? 'atk' : 'def'}`;
+
+function begin(name: Phase['name']): void {
+  const base = tl?.phases.find(p => p.name === name) ?? { name, dur: (timing as Record<string, number>)[name] ?? 1, shot: 'wide_broadcast', mood: 0.3 };
+  phase = { ...base, t: 0 }; crowd.setMood(phase.mood);
+  const L = layoutOf(state), mine = youCarry();
+  if (name === 'broadcast') {
+    ring.progress(null); you = null; tl = null; player = null; pending = null; restage(state); hud.reveal(false); hud.stamp(false); hud.gain(false); hud.enable(false); hud.timer(null); Object.values(pathSets).forEach(p => p.show(false)); satTarget = 0; stampShown = gainShown = false;
+    const sit = lay(L); ball.position.set(sit.ballStart[0], 0.22, sit.ballStart[1]); rollTarget = fw('C'); // the carrier was just restaged facing upfield: the ball settles 0.9 m in front of his chest
+    hud.setReads(ORDER[key()].filter(r => readsFor(state, YOU).includes(r as Read))); hud.onPick = r => pick(r as Read);
+    hud.field(fieldX(), state.zone); hud.caption(`${L === 'mid' ? 'MIDFIELD' : mine ? 'IN THEIR BOX' : 'DEFEND YOUR BOX'} · ${mine ? 'YOUR BALL' : 'THEIR BALL'}`, '', clubOf(state.possession));
+    if (first) { rig.snap('kickoff_wide'); first = false; } else if (restartWide) { rig.set('kickoff_wide'); restartWide = false; } else rig.set('wide_broadcast');
+  }
+  if (name === 'freeze') { rig.set(mine ? 'behind_carrier' : 'behind_defender'); hud.caption(mine ? 'YOU HAVE THE BALL' : 'THEY ARE COMING', '', clubOf(state.possession)); satTarget = -40; }
+  if (name === 'commit') {
+    const o = readsFor(state, THEM); if (!chainMatch) opp = forced && o.includes(forced) ? forced : oppRead(state); rig.set(mine ? 'commit_creep' : 'commit_defend2');
+    pathSets[key()].show(true, readsFor(state, YOU) as string[]); hud.enable(true); hud.prompt(mine ? 'Pick your read' : 'Read their move'); satTarget = -10;
+  }
+  if (name === 'lock') { rig.punch(0.06); hud.timer(null); ring.progress(null); }
+  if (name === 'reveal') { const rr = pending!.result, winner = rr.base === 'neutral' ? 'even' : ((rr.base === 'win' ? rr.carrier : other(rr.carrier)) === YOU ? 'you' : 'them'); hud.reveal(true, you!, opp, winner as 'you' | 'them' | 'even'); hud.caption('THE BLUFF IS CALLED', '', 'you', 1000); hold = timing.hitstopReveal; satTarget = 0; crowd.setMood(0.8); }
+  if (name === 'consequence') {
+    hud.reveal(false); Object.values(pathSets).forEach(p => p.show(false)); const b = tl!.beat; hud.caption(b.caption, b.tone, clubOf(pending!.result.carrier), b.dur * 1000 - 300);
+    player = new BeatPlayer(actors, ball, b, { punch: a => rig.punch(a), wipe: () => hud.wipe(), hitstop: () => {}, shot: s => rig.set(s) }, lay(tl!.layout).actors);
+  }
+  if (name === 'replay') {
+    hud.moment(false); hud.stamp(false); hud.gain(false); hud.burst(false); hud.wipe(); restage(state); skipReplay = false;
+    const b = tl!.beat, st = lay(tl!.layout); ball.position.set(st.ballStart[0], 0.22, st.ballStart[1]); phase.dur = b.dur / REPLAY_SPEED + 0.5; crowd.setMood(0.7);
+    player = new BeatPlayer(actors, ball, b, { punch: () => {}, wipe: () => hud.wipe(), hitstop: () => {}, shot: s => rig.set(s === 'behind_carrier' || s === 'behind_ball_low' ? 'replay_side' : s) }, st.actors);
+    rig.snap('replay_side'); hud.replay(true, clubOf(pending!.result.carrier), () => (skipReplay = true));
+  }
+  if (name === 'reset') {
+    const r = pending!.result; logTurn(r); state = pending!.next; minute = r.minute; hud.fade(!r.fullTime); faded = false; restaged = false; rig.set('wide_broadcast'); player = null; // the beat is over: the carrier faces the resting ball again
+    if (r.goal) restartWide = true; // a restart deserves the establishing view once
+    hud.momentum(state.teams[YOU].momentum); setIntel(); setScore();
+    if (r.fullTime) {
+      ended = true; const h = state.score.home, a = state.score.away;
+      if (chainMatch) saveTranscript(BigInt(chainId!), chainMatch.turns); // stored before settle_match is sent, so a failed call or a closed tab can retry
+      const reads = { you: state.history[YOU].map(x => x.read), them: state.history[THEM].map(x => x.read) };
+      if (embedded) postFull(h, a, r.stoppage, false);
+      else hud.banner('FULL TIME', `${CLUBS.you.name} v ${CLUBS.them.name}\n${r.stoppage ? `90+${r.stoppage}'` : "90'"} · ${h > a ? 'You win' : h < a ? 'You lose' : 'Draw'}`, 'PLAY AGAIN', () => { const n = new URLSearchParams(location.search); n.set('seed', String(1 + Math.floor(Math.random() * 1e6))); location.search = `?${n}`; }, `${h} – ${a}`, MomentHud.compare(reads.you, reads.them));
+      sfx.fullTime();
+    } else if (r.halfTime) { phase.dur += 2.6; sfx.halfTime(); hud.banner('HALF TIME', `${CLUBS.you.name} v ${CLUBS.them.name}\n45+${r.stoppage}'`, '', () => {}, `${state.score.home} – ${state.score.away}`); }
+  }
+}
+
+const REPLAY_SPEED = 0.8; let skipReplay = false;
+function pick(r: Read): void {
+  if (phase.name !== 'commit') return; const mine = readsFor(state, YOU); if (!mine.includes(r)) r = safeRead(state, YOU);
+  you = r; sfx.pick(); hud.lock(r); pathSets[key()].choose(r);
+  if (chainMatch) { // the bot's read and the roll only exist after commit and reveal, so the lock animation covers the round trip
+    const mine2 = r; pending = null; tl = null; begin('lock');
+    chainMatch.turn(READ_IDX[mine2]).then(({ awayRead, roll10, zoneBit }) => {
+      if (ended) return; // left early or failed while the bot was answering
+      opp = READ_NAMES[awayRead] as Read;
+      const next = playTurn(state, { [YOU]: mine2, [THEM]: opp } as Record<Side, Read>, { roll: roll10 / 10, zoneBit });
+      pending = next; tl = buildMatchTurn(next.result, YOU);
+    }).catch(chainFail);
+    return;
+  }
+  const reads = { [YOU]: r, [THEM]: opp } as Record<Side, Read>; pending = playTurn(state, reads); tl = buildMatchTurn(pending.result, YOU); begin('lock');
+}
+
+function gainText(): string {
+  const r = pending!.result, d = r.momentumDelta[YOU];
+  if (r.goal) return `${pending!.next.score.home} – ${pending!.next.score.away}`;
+  return d ? `MOMENTUM ${d > 0 ? '+' : ''}${d}` : 'NO CHANGE';
+}
+
+let trailOn = false; const lastBall = ball.position.clone(); trail.on(false);
+const FAST = Math.max(1, Math.min(8, Number(q.get('fast') ?? 1) || 1)); // dev only: ?fast=4 runs the match clock 4x for tests
+function update(dt: number): void {
+  dt *= FAST;
+  sat += (satTarget - sat) * Math.min(1, dt * 6); cc.globalSaturation = sat; Object.values(pathSets).forEach(p => p.update(dt));
+  { const live = !ended && ['freeze', 'commit', 'lock', 'reveal'].includes(phase.name); ring.follow(live ? (youCarry() ? actors.C : actors.dC).node.position : null); }
+  { const sp = dt > 0 ? Vector3.Distance(ball.position, lastBall) / dt : 0, fly = !ended && (phase.name === 'consequence' || phase.name === 'replay') && sp > 9; lastBall.copyFrom(ball.position); if (fly !== trailOn) { trailOn = fly; trail.on(fly); } }
+  if (ended) return;
+  if (hold > 0) { hold -= dt; return; }
+  phase.t += dt; const p = phase, f = Math.min(1, p.t / p.dur);
+  if (!player) faceCarrier(dt); // the carrier tracks the ball in every phase the beat player is not animating
+  if (p.name === 'broadcast') { const s = lay(layoutOf(state)).ballStart, k = 1 - (1 - f) * (1 - f); ball.position.set(s[0] + (rollTarget.x - s[0]) * k, 0.22, s[1] + (rollTarget.z - s[1]) * k); }
+  if (p.name === 'commit') { hud.timer(1 - f); ring.progress(1 - f); if (auto && p.t > 1.0) pick(auto); }
+  if (p.name === 'replay' && player) { const done = player.update(dt * REPLAY_SPEED); if (skipReplay || (done && p.t >= p.dur)) { skipReplay = false; hud.replay(false); hud.wipe(); begin('reset'); } return; }
+  if (p.name === 'consequence' && player && tl) {
+    const done = player.update(dt), b = tl.beat;
+    if (!stampShown && player.t >= b.stampAt) {
+      stampShown = true; crowd.setMood(b.mood);
+      if (tl.goal) { hud.flash(); crowd.setMood(1); sfx.goal(pending!.result.carrier === YOU); if (pending!.result.carrier === YOU) hud.burst(true); hud.scoreboard(pending!.next.score.home, pending!.next.score.away, `${pending!.result.minute}'`); hud.moment(true, { club: clubOf(pending!.result.carrier), minute: `${pending!.result.minute}'`, score: `${pending!.next.score.home} – ${pending!.next.score.away}`, verdict: 'you' }); }
+      else { if (b.tone !== 'same') sfx.duel(b.tone === 'win'); }
+      if (!tl.goal) hud.stamp(true, b.tone, b.stamp, b.stampSub, toScreen(actors.C.node.position.add(new Vector3(0, 2.6, 0))));
+    }
+    if (!gainShown && player.t >= b.stampAt + 0.6) { gainShown = true; hud.gain(true, gainText(), b.tone); }
+    if (done && p.t >= p.dur) begin(tl.goal ? 'replay' : 'reset');
+    return;
+  }
+  if (p.name === 'reset') { if (p.t > 0.2 && !restaged) { restaged = true; restage(state); hud.stamp(false); hud.gain(false); hud.moment(false); } if (p.t > 0.3 && !faded) { faded = true; hud.fade(false); } }
+  if (p.t >= p.dur && !ended) {
+    const order: Phase['name'][] = ['broadcast', 'freeze', 'commit', 'lock', 'reveal', 'consequence', 'reset'];
+    if (p.name === 'commit') { pick(safeRead(state, YOU)); return; }
+    if (p.name === 'lock' && !pending) return; // waiting for the bot's reveal
+    if (p.name === 'reset') hud.banner('');
+    begin(order[(order.indexOf(p.name) + 1) % order.length]);
+  }
+}
+
+if (chainMatch) { try { await chainMatch.open(); } catch (e) { chainFail(e); } }
+begin('broadcast');
+if (!manual) app.frameHooks.push(update);
+const step = (s: number) => { for (let t = 0; t < s - 1e-9; t += 1 / 30) { update(1 / 30); rig.update(1 / 30); crowd.update(1 / 30); } };
+(window as unknown as Record<string, unknown>).__zap = { app, match: { state: () => ({ phase: phase.name, t: +phase.t.toFixed(2), dur: phase.dur, turn: state.turn, possession: state.possession, mp: state.phase, score: state.score, minute, you, opp, outcome: tl?.outcome, ended }), advance: step, pick, setOpp: (o: Read | null) => (forced = o), auto: (a: Read | null) => (auto = a), tl: () => tl, getState: () => state }, debug: { actors: () => actors, ball: () => ball.position.clone(), v3: Vector3, screenOf: (p: Vector3) => { const eng = app.engine, cam = scene.activeCamera!, w = eng.getRenderWidth(), h = eng.getRenderHeight(), v = Vector3.Project(p, Matrix.Identity(), scene.getTransformMatrix(), cam.viewport.toGlobal(w, h)); return { x: v.x / w, y: v.y / h }; } } };
+loading.classList.add('done');
+if (embedded) window.parent.postMessage({ zap: 'ready' }, location.origin);

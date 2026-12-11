@@ -1,0 +1,723 @@
+{
+  "actions": {
+    "FINISH_FINISH": {
+      "stamp": "BLOCKED",
+      "caption": "SHOT MEETS A BLOCK. NOTHING GETS THROUGH.",
+      "dur": 2.4,
+      "kick": {
+        "a": "C",
+        "t": 0
+      },
+      "shots": [
+        {
+          "t": 0,
+          "shot": "behind_carrier"
+        },
+        {
+          "t": 0.7,
+          "shot": "track_ball_side"
+        }
+      ],
+      "moves": [
+        {
+          "a": "dC",
+          "t0": 0,
+          "t1": 0.9,
+          "to": "lane:FINISH:0.5",
+          "ease": "out"
+        },
+        {
+          "a": "K",
+          "t0": 0.4,
+          "t1": 1.2,
+          "to": "pt:51,-1.5",
+          "ease": "out"
+        }
+      ],
+      "ball": [
+        {
+          "carry": "C",
+          "t0": 0,
+          "t1": 0.4
+        },
+        {
+          "from": "C",
+          "to": "lane:FINISH:0.5",
+          "t0": 0.4,
+          "t1": 0.9,
+          "arc": 0.2,
+          "ease": "in"
+        },
+        {
+          "from": "lane:FINISH:0.5",
+          "to": "pt:44,-9",
+          "t0": 0.9,
+          "t1": 1.9,
+          "arc": 1.5,
+          "ease": "out"
+        }
+      ],
+      "fx": [
+        {
+          "t": 0.9,
+          "hitstop": 0.1
+        },
+        {
+          "t": 0.9,
+          "punch": 0.05
+        }
+      ]
+    },
+    "SPLIT_SPLIT": {
+      "stamp": "INTERCEPTED",
+      "caption": "THEY READ THE PASS AND CUT IT OUT.",
+      "dur": 2.4,
+      "kick": {
+        "a": "C",
+        "t": 0
+      },
+      "shots": [
+        {
+          "t": 0,
+          "shot": "behind_carrier"
+        },
+        {
+          "t": 0.8,
+          "shot": "track_ball_side"
+        }
+      ],
+      "moves": [
+        {
+          "a": "dW",
+          "t0": 0.1,
+          "t1": 1.2,
+          "to": "lane:SPLIT:0.62",
+          "ease": "out"
+        },
+        {
+          "a": "dW",
+          "t0": 1.7,
+          "t1": 2.4,
+          "to": "pt:36,12",
+          "ease": "in"
+        },
+        {
+          "a": "A",
+          "t0": 0.4,
+          "t1": 1.3,
+          "to": "lane:SPLIT:0.9",
+          "ease": "out"
+        }
+      ],
+      "ball": [
+        {
+          "carry": "C",
+          "t0": 0,
+          "t1": 0.5
+        },
+        {
+          "from": "C",
+          "to": "lane:SPLIT:0.62",
+          "t0": 0.5,
+          "t1": 1.2,
+          "arc": 0.3,
+          "ease": "inout"
+        },
+        {
+          "carry": "dW",
+          "t0": 1.2,
+          "t1": 2.4
+        }
+      ],
+      "fx": [
+        {
+          "t": 1.2,
+          "hitstop": 0.08
+        }
+      ]
+    },
+    "HOLD_HOLD": {
+      "stamp": "TACKLED",
+      "caption": "HELD UP, BUT THEY WERE ALL OVER HIM.",
+      "dur": 2.4,
+      "shots": [
+        {
+          "t": 0,
+          "shot": "behind_carrier"
+        },
+        {
+          "t": 0.9,
+          "shot": "track_ball_side"
+        }
+      ],
+      "moves": [
+        {
+          "a": "C",
+          "t0": 0,
+          "t1": 1.0,
+          "to": "lane:HOLD:0.5",
+          "ease": "in"
+        },
+        {
+          "a": "dL",
+          "t0": 0,
+          "t1": 1.0,
+          "to": "lane:HOLD:0.55",
+          "ease": "in"
+        },
+        {
+          "a": "C",
+          "t0": 1.0,
+          "t1": 1.8,
+          "to": "pt:34,-6",
+          "ease": "out"
+        },
+        {
+          "a": "dL",
+          "t0": 1.5,
+          "t1": 2.4,
+          "to": "pt:30,-4",
+          "ease": "in"
+        }
+      ],
+      "ball": [
+        {
+          "carry": "C",
+          "t0": 0,
+          "t1": 1.0
+        },
+        {
+          "from": "lane:HOLD:0.5",
+          "to": "dL",
+          "t0": 1.0,
+          "t1": 1.5,
+          "arc": 0.3,
+          "ease": "out"
+        },
+        {
+          "carry": "dL",
+          "t0": 1.5,
+          "t1": 2.4
+        }
+      ],
+      "fx": [
+        {
+          "t": 1.0,
+          "hitstop": 0.12
+        },
+        {
+          "t": 1.0,
+          "punch": 0.05
+        }
+      ]
+    },
+    "FINISH_SPLIT": {
+      "goal": true,
+      "stamp": "GOAL",
+      "caption": "GOAL! THEY COVERED THE RUNNER, NOT THE SHOT.",
+      "dur": 3.4,
+      "kick": {
+        "a": "C",
+        "t": 0
+      },
+      "shots": [
+        {
+          "t": 0,
+          "shot": "behind_carrier"
+        },
+        {
+          "t": 0.8,
+          "shot": "goal_line"
+        },
+        {
+          "t": 1.9,
+          "shot": "celebration_goal"
+        }
+      ],
+      "moves": [
+        {
+          "a": "dC",
+          "t0": 0.1,
+          "t1": 1.0,
+          "to": "lane:FINISH:0.3",
+          "ease": "in"
+        },
+        {
+          "a": "dW",
+          "t0": 0,
+          "t1": 1.4,
+          "to": "lane:SPLIT:0.8",
+          "ease": "inout"
+        },
+        {
+          "a": "K",
+          "t0": 0.6,
+          "t1": 1.3,
+          "to": "pt:51.3,-2.6",
+          "ease": "out"
+        }
+      ],
+      "ball": [
+        {
+          "carry": "C",
+          "t0": 0,
+          "t1": 0.5
+        },
+        {
+          "from": "C",
+          "to": "pt:52.7,2.3",
+          "t0": 0.5,
+          "t1": 1.4,
+          "arc": 0.4,
+          "ease": "in"
+        }
+      ],
+      "fx": [
+        {
+          "t": 1.4,
+          "hitstop": 0.1
+        },
+        {
+          "t": 1.4,
+          "punch": 0.07
+        }
+      ]
+    },
+    "FINISH_HOLD": {
+      "goal": true,
+      "stamp": "GOAL",
+      "caption": "GOAL! THEY CROWDED THE BALL. THE SHOT FOUND SPACE.",
+      "dur": 3.4,
+      "kick": {
+        "a": "C",
+        "t": 0
+      },
+      "shots": [
+        {
+          "t": 0,
+          "shot": "behind_carrier"
+        },
+        {
+          "t": 0.8,
+          "shot": "goal_line"
+        },
+        {
+          "t": 1.9,
+          "shot": "celebration_goal"
+        }
+      ],
+      "moves": [
+        {
+          "a": "dL",
+          "t0": 0,
+          "t1": 1.0,
+          "to": "lane:HOLD:0.1",
+          "ease": "in"
+        },
+        {
+          "a": "dC",
+          "t0": 0.2,
+          "t1": 1.1,
+          "to": "lane:FINISH:0.25",
+          "ease": "in"
+        },
+        {
+          "a": "K",
+          "t0": 0.6,
+          "t1": 1.3,
+          "to": "pt:51.4,2.6",
+          "ease": "out"
+        }
+      ],
+      "ball": [
+        {
+          "carry": "C",
+          "t0": 0,
+          "t1": 0.5
+        },
+        {
+          "from": "C",
+          "to": "pt:52.7,-2.1",
+          "t0": 0.5,
+          "t1": 1.4,
+          "arc": 1.6,
+          "ease": "in"
+        }
+      ],
+      "fx": [
+        {
+          "t": 1.4,
+          "hitstop": 0.1
+        },
+        {
+          "t": 1.4,
+          "punch": 0.07
+        }
+      ]
+    },
+    "SPLIT_FINISH": {
+      "carrier": "A",
+      "stamp": "THROUGH",
+      "caption": "THEY SET UP FOR THE SHOT. THE PASS SLIPPED BY.",
+      "dur": 2.0,
+      "kick": {
+        "a": "C",
+        "t": 0
+      },
+      "shots": [
+        {
+          "t": 0,
+          "shot": "behind_carrier"
+        },
+        {
+          "t": 0.7,
+          "shot": "track_ball_side"
+        }
+      ],
+      "moves": [
+        {
+          "a": "dC",
+          "t0": 0,
+          "t1": 1.0,
+          "to": "lane:FINISH:0.45",
+          "ease": "in"
+        },
+        {
+          "a": "dW",
+          "t0": 0.9,
+          "t1": 1.8,
+          "to": "lane:SPLIT:0.8",
+          "ease": "inout"
+        }
+      ],
+      "ball": [
+        {
+          "carry": "C",
+          "t0": 0,
+          "t1": 0.4
+        },
+        {
+          "from": "C",
+          "to": "A",
+          "t0": 0.4,
+          "t1": 1.3,
+          "arc": 0.3,
+          "ease": "inout"
+        },
+        {
+          "carry": "A",
+          "t0": 1.3,
+          "t1": 2.0
+        }
+      ],
+      "fx": [
+        {
+          "t": 0.4,
+          "punch": 0.04
+        }
+      ]
+    },
+    "SPLIT_HOLD": {
+      "carrier": "A",
+      "stamp": "THROUGH",
+      "caption": "THEY PRESSED THE BALL. THE RUNNER WAS FREE.",
+      "dur": 2.0,
+      "kick": {
+        "a": "C",
+        "t": 0
+      },
+      "shots": [
+        {
+          "t": 0,
+          "shot": "behind_carrier"
+        },
+        {
+          "t": 0.7,
+          "shot": "track_ball_side"
+        }
+      ],
+      "moves": [
+        {
+          "a": "dL",
+          "t0": 0,
+          "t1": 1.0,
+          "to": "pt:37,-3",
+          "ease": "in"
+        },
+        {
+          "a": "dW",
+          "t0": 0.9,
+          "t1": 1.8,
+          "to": "lane:SPLIT:0.85",
+          "ease": "inout"
+        }
+      ],
+      "ball": [
+        {
+          "carry": "C",
+          "t0": 0,
+          "t1": 0.4
+        },
+        {
+          "from": "C",
+          "to": "A",
+          "t0": 0.4,
+          "t1": 1.3,
+          "arc": 0.3,
+          "ease": "inout"
+        },
+        {
+          "carry": "A",
+          "t0": 1.3,
+          "t1": 2.0
+        }
+      ],
+      "fx": [
+        {
+          "t": 0.4,
+          "punch": 0.04
+        }
+      ]
+    },
+    "HOLD_FINISH": {
+      "carrier": "B",
+      "stamp": "HELD UP",
+      "caption": "THEY WAITED FOR A SHOT. HE LAID IT OFF.",
+      "dur": 2.0,
+      "shots": [
+        {
+          "t": 0,
+          "shot": "behind_carrier"
+        },
+        {
+          "t": 0.9,
+          "shot": "track_ball_side"
+        }
+      ],
+      "moves": [
+        {
+          "a": "C",
+          "t0": 0,
+          "t1": 0.9,
+          "to": "lane:HOLD:0.6",
+          "ease": "inout"
+        },
+        {
+          "a": "dC",
+          "t0": 0,
+          "t1": 0.9,
+          "to": "lane:FINISH:0.5",
+          "ease": "in"
+        },
+        {
+          "a": "dL",
+          "t0": 0.9,
+          "t1": 1.9,
+          "to": "lane:HOLD:0.8",
+          "ease": "inout"
+        }
+      ],
+      "ball": [
+        {
+          "carry": "C",
+          "t0": 0,
+          "t1": 0.9
+        },
+        {
+          "from": "C",
+          "to": "B",
+          "t0": 0.9,
+          "t1": 1.5,
+          "arc": 0.1,
+          "ease": "inout"
+        },
+        {
+          "carry": "B",
+          "t0": 1.5,
+          "t1": 2.0
+        }
+      ],
+      "fx": [
+        {
+          "t": 0.9,
+          "punch": 0.03
+        }
+      ]
+    },
+    "HOLD_SPLIT": {
+      "carrier": "B",
+      "stamp": "HELD UP",
+      "caption": "THEY COVERED THE RUNNER. HE SHIELDED AND LAID IT OFF.",
+      "dur": 2.0,
+      "shots": [
+        {
+          "t": 0,
+          "shot": "behind_carrier"
+        },
+        {
+          "t": 0.9,
+          "shot": "track_ball_side"
+        }
+      ],
+      "moves": [
+        {
+          "a": "C",
+          "t0": 0,
+          "t1": 0.9,
+          "to": "lane:HOLD:0.6",
+          "ease": "inout"
+        },
+        {
+          "a": "dW",
+          "t0": 0,
+          "t1": 1.0,
+          "to": "lane:SPLIT:0.7",
+          "ease": "in"
+        },
+        {
+          "a": "dL",
+          "t0": 1.0,
+          "t1": 1.9,
+          "to": "lane:HOLD:0.85",
+          "ease": "inout"
+        }
+      ],
+      "ball": [
+        {
+          "carry": "C",
+          "t0": 0,
+          "t1": 0.9
+        },
+        {
+          "from": "C",
+          "to": "B",
+          "t0": 0.9,
+          "t1": 1.5,
+          "arc": 0.1,
+          "ease": "inout"
+        },
+        {
+          "carry": "B",
+          "t0": 1.5,
+          "t1": 2.0
+        }
+      ],
+      "fx": [
+        {
+          "t": 0.9,
+          "punch": 0.03
+        }
+      ]
+    }
+  },
+  "tails": {
+    "GOAL": {
+      "stamp": "GOAL",
+      "caption": "GOAL! THE MOVE IS FINISHED OFF.",
+      "dur": 2.2,
+      "shots": [
+        {
+          "t": 0,
+          "shot": "goal_line"
+        },
+        {
+          "t": 1.1,
+          "shot": "celebration_goal"
+        }
+      ],
+      "moves": [
+        {
+          "a": "K",
+          "t0": 0.1,
+          "t1": 0.8,
+          "to": "pt:51.4,2.8",
+          "ease": "out"
+        }
+      ],
+      "ball": [
+        {
+          "from": "$carrier",
+          "to": "pt:52.7,1.6",
+          "t0": 0,
+          "t1": 0.8,
+          "arc": 0.5,
+          "ease": "in"
+        }
+      ],
+      "fx": [
+        {
+          "t": 0.8,
+          "hitstop": 0.1
+        },
+        {
+          "t": 0.8,
+          "punch": 0.07
+        }
+      ]
+    },
+    "CONTINUES": {
+      "stamp": null,
+      "caption": null,
+      "dur": 0.6,
+      "shots": [],
+      "moves": [],
+      "ball": [
+        {
+          "carry": "$carrier",
+          "t0": 0,
+          "t1": 0.6
+        }
+      ],
+      "fx": []
+    },
+    "FAILED": {
+      "stamp": "BREAKDOWN",
+      "caption": "THE MOVE BREAKS DOWN. THEY CLEAR IT.",
+      "dur": 1.6,
+      "shots": [
+        {
+          "t": 0,
+          "shot": "reverse_ball",
+          "wipe": true
+        }
+      ],
+      "moves": [
+        {
+          "a": "dL",
+          "t0": 0,
+          "t1": 0.6,
+          "to": "$carrier",
+          "ease": "out"
+        },
+        {
+          "a": "dL",
+          "t0": 0.9,
+          "t1": 1.6,
+          "to": "pt:28,-4",
+          "ease": "in"
+        }
+      ],
+      "ball": [
+        {
+          "from": "$carrier",
+          "to": "dL",
+          "t0": 0,
+          "t1": 0.6,
+          "arc": 0.2,
+          "ease": "out"
+        },
+        {
+          "carry": "dL",
+          "t0": 0.6,
+          "t1": 1.6
+        }
+      ],
+      "fx": [
+        {
+          "t": 0.6,
+          "hitstop": 0.08
+        }
+      ]
+    }
+  }
+}

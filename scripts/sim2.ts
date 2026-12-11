@@ -1,0 +1,12 @@
+import { simulate, report, ai, random, fixed, dominance } from '../src/rules2/sim';
+const N = Number(process.argv[2] ?? 3000);
+const s70 = { pace: 70, vision: 70, power: 70 };
+console.log(`\n== Dominance check, 4-3-3 (all stats 70) ==`); dominance('4-3-3', s70).forEach(l => console.log('  ' + l));
+console.log(`\n== Dominance check, 4-3-3 with Vision 80 (HOLD unlocked) ==`); dominance('4-3-3', { ...s70, vision: 80 }).forEach(l => console.log('  ' + l));
+console.log(`\n== Dominance check, 4-5-1 with Pace 80 (SPLIT + PRESS unlocked) ==`); dominance('4-5-1', { ...s70, pace: 80 }).forEach(l => console.log('  ' + l));
+console.log(`\n== ${N} matches each ==\n`);
+console.log(report('E1  AI vs AI, 4-3-3 both', simulate(N, ai, ai)));
+console.log(report('E2  random vs random', simulate(N, random, random)));
+console.log(report('E3  home always PRESS when defending (random attack) vs AI', simulate(N, fixed('PRESS'), ai)));
+for (const r of ['DRIVE', 'WIDE', 'LONG'] as const) console.log(report(`E4  home always ${r} in midfield vs AI`, simulate(N, fixed(r), ai)));
+console.log(report('E5  AI vs AI, 4-5-1 (Pace 80) vs 4-3-3 (Vision 80)', simulate(N, ai, ai, { home: { formation: '4-5-1', stats: { pace: 80 } }, away: { stats: { vision: 80 } } })));

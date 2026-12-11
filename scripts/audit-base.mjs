@@ -1,0 +1,13 @@
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { getBounds } from '@gltf-transform/functions';
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
+const doc = await io.read(process.argv[2]); const root = doc.getRoot();
+console.log('scene', root.listScenes()[0].listChildren().map(n=>n.getName()+' s'+n.getScale().map(v=>+v.toFixed(3))+' t'+n.getTranslation().map(v=>+v.toFixed(2))));
+root.listMeshes().forEach(m => m.listPrimitives().forEach((p,i) => console.log('mesh', m.getName(), i, 'tris', (p.getIndices()?.getCount()??0)/3, 'mat', p.getMaterial()?.getName(), 'attrs', p.listSemantics().join(','))));
+root.listMaterials().forEach(m => console.log('mat', m.getName(), 'base', m.getBaseColorFactor().map(v=>+v.toFixed(2)), 'tex', ['BaseColor','Normal','MetallicRoughness','Emissive','Occlusion'].map(k=>{const t=m['get'+k+'Texture']?.(); return t?k+':'+t.getImage()?.byteLength+' '+t.getMimeType():null}).filter(Boolean).join(' '), 'alpha', m.getAlphaMode()));
+const sk = root.listSkins(); console.log('skins', sk.length, sk.map(s=>s.listJoints().length));
+console.log('anims', root.listAnimations().length);
+console.log('bounds', JSON.stringify(getBounds(root.listScenes()[0])));
+const names=[]; root.listNodes().forEach(n=>names.push(n.getName())); console.log('nodes', names.length, names.slice(0,12).join('|'));
+let tex=0; root.listTextures().forEach(t=>tex+=t.getImage().byteLength); console.log('texture bytes', tex);

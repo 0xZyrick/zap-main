@@ -1,0 +1,65 @@
+import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { Actor } from './actors';
+import type { Beat, Ease } from '../director/director';
+
+const ease = (e: Ease | undefined, t: number) => { t = Math.max(0, Math.min(1, t)); return e === 'in' ? t * t : e === 'out' ? 1 - (1 - t) * (1 - t) : t * t * (3 - 2 * t); };
+export interface Hooks { punch(a: number): void; wipe(): void; hitstop(s: number): void; shot(name: string): void }
+
+/** Plays a Beat (pure data) on the actors and the ball. Nothing here decides an outcome. */
+export class BeatPlayer {
+  t = 0; private fxDone = new Set<number>(); private shotIdx = -1; private kicked = false; private hold = 0; private lastPos = new Map<string, Vector3>();
+  private moving = new Map<string, boolean>(); private clipLock = new Map<string, number>();
+  constructor(private actors: Record<string, Actor>, private ball: Mesh, private beat: Beat, private hooks: Hooks, private sitActors: Record<string, { at: number[] }>) {}
+
+  /** Kick clip for the carrier, from the attacking read that opens the beat key. */
+  private kickClip(): string {
+    const read = this.beat.key.split('_')[0];
+    return read === 'LONG' ? 'kickup' : read === 'FINISH' ? 'volley' : 'pass';
+  }
+  private idleClip(a: Actor): string { return a.name === 'K' || a.name === 'hK' ? 'gk_idle' : 'idle'; }
+
+  private actorPos(id: string, t: number): [number, number] {
+    const a = this.actors[id], base = this.sitActors[id].at as [number, number];
+    let p: [number, number] = [base[0], base[1]]; void a;
+    for (const m of this.beat.moves) { if (m.a !== id) continue; if (t >= m.t1) p = m.to; else if (t > m.t0) { const k = ease(m.ease, (t - m.t0) / (m.t1 - m.t0)); p = [m.from[0] + (m.to[0] - m.from[0]) * k, m.from[1] + (m.to[1] - m.from[1]) * k]; break; } }
+    return p;
+  }
+
+  update(dt: number): boolean {
+    if (this.hold > 0) { this.hold -= dt; dt = 0; } else this.t += dt;
+    const t = this.t, b = this.beat;
+    b.fx.forEach((f, i) => { if (t >= f.t && !this.fxDone.has(i)) { this.fxDone.add(i); if (f.punch) this.hooks.punch(f.punch); if (f.hitstop) { this.hold = f.hitstop; this.hooks.hitstop(f.hitstop); } } });
+    for (let i = b.shots.length - 1; i >= 0; i--) if (t >= b.shots[i].t) { if (i !== this.shotIdx) { this.shotIdx = i; this.hooks.shot(b.shots[i].shot); if (b.shots[i].wipe) this.hooks.wipe(); } break; }
+    if (b.kick && !this.kicked && t >= b.kick.t) {
+      this.kicked = true; const a = this.actors[b.kick.a];
+      if (a.remy) { a.remy.play(this.kickClip(), { loop: false, speed: 1.5 }); this.clipLock.set(b.kick.a, t + 0.55); }
+      else if (a.clip) a.clip.start(false, 1.6, a.clip.from, a.clip.to, false);
+    }
+    for (const id of Object.keys(this.sitActors)) {
+      const a = this.actors[id], [x, z] = this.actorPos(id, t), prev = this.lastPos.get(id) ?? new Vector3(x, 0, z);
+      const dx = x - prev.x, dz = z - prev.z, sp = dt > 0 ? Math.hypot(dx, dz) / dt : 0;
+      a.node.position.set(x, 0.1 + (sp > 1.5 ? 0.05 * Math.abs(Math.sin(t * 11)) : 0), z); a.blob.position.set(x, 0.13, z);
+      if (sp > 0.8) { const q = Quaternion.FromEulerAngles(0, Math.atan2(dx, dz), 0); a.node.rotationQuaternion = Quaternion.Slerp(a.node.rotationQuaternion ?? q, q, Math.min(1, dt * 8)); }
+      // Kitted actors run while they travel and settle back to idle when they stop; a fresh kick keeps the frame for its follow-through.
+      if (a.remy) {
+        const moving = sp > 1.2, lock = this.clipLock.get(id) ?? 0;
+        if (t >= lock && moving !== this.moving.get(id)) { this.moving.set(id, moving); a.remy.play(moving ? 'run' : this.idleClip(a)); }
+      }
+      this.lastPos.set(id, new Vector3(x, 0, z));
+    }
+    this.updateBall(t);
+    return t >= b.dur;
+  }
+
+  private at(id: string): Vector3 { const n = this.actors[id].node.position, f = this.actors[id].node.rotationQuaternion; const fw = new Vector3(0, 0, 1); fw.rotateByQuaternionToRef(f ?? Quaternion.Identity(), fw); return new Vector3(n.x + fw.x * 0.9, 0.22, n.z + fw.z * 0.9); }
+  private updateBall(t: number): void {
+    const segs = this.beat.ball; let seg = segs[0];
+    for (const s of segs) if (t >= s.t0) seg = s;
+    if (seg.carry) { this.ball.position.copyFrom(this.at(seg.carry)); return; }
+    const k = ease(seg.ease, (t - seg.t0) / (seg.t1 - seg.t0)), lin = Math.max(0, Math.min(1, (t - seg.t0) / (seg.t1 - seg.t0)));
+    const from = seg.fromActor ? this.at(seg.fromActor) : new Vector3(seg.from![0], 0.22, seg.from![1]);
+    const to = seg.toActor ? this.at(seg.toActor) : new Vector3(seg.to![0], 0.22, seg.to![1]);
+    this.ball.position.set(from.x + (to.x - from.x) * k, 0.22 + (seg.arc ?? 0) * 4 * lin * (1 - lin), from.z + (to.z - from.z) * k);
+  }
+}

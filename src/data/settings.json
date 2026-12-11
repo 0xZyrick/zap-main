@@ -1,0 +1,23 @@
+{
+  "midfield": {
+    "beats": { "DRIVE": "LONG", "WIDE": "DRIVE", "LONG": "WIDE" },
+    "gain": { "DRIVE": 3, "WIDE": 1, "LONG": 2 }
+  },
+  "attack": {
+    "points": { "FINISH": 3, "SPLIT": 2, "HOLD": 1 },
+    "goalPoints": 3,
+    "maxTurns": 2
+  },
+  "meter": { "max": 3 },
+  "match": {
+    "minTurns": 20,
+    "maxTurns": 25,
+    "halfMinutes": 45,
+    "avgTurnWeight": 0.85,
+    "weights": { "midfield": 1.0, "attack": 0.6 },
+    "stoppage": { "firstHalfMax": 3, "secondHalfMin": 1, "secondHalfMax": 4 },
+    "kickoffFirstHalf": "home"
+  },
+  "timer": { "commitSeconds": 5 },
+  "safeRead": { "midfield": "WIDE", "attack": "HOLD" }
+}

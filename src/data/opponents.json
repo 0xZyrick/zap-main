@@ -1,0 +1,13 @@
+{
+  "counter": { "afterTurns": 6, "lean": 0.35, "window": 6 },
+  "clubs": [
+    { "id": "sky-foot", "name": "SKY FOOT", "style": "Balanced press",
+      "weights": { "midfield": { "DRIVE": 0.33, "WIDE": 0.50, "LONG": 0.17 }, "attack": { "FINISH": 0.35, "SPLIT": 0.45, "HOLD": 0.20 }, "defend": { "FINISH": 0.45, "SPLIT": 0.40, "HOLD": 0.15 } } },
+    { "id": "harbour-united", "name": "HARBOUR UNITED", "style": "Direct and long",
+      "weights": { "midfield": { "DRIVE": 0.25, "WIDE": 0.30, "LONG": 0.45 }, "attack": { "FINISH": 0.45, "SPLIT": 0.35, "HOLD": 0.20 }, "defend": { "FINISH": 0.40, "SPLIT": 0.40, "HOLD": 0.20 } } },
+    { "id": "iron-vale", "name": "IRON VALE", "style": "Patient, down the wings",
+      "weights": { "midfield": { "DRIVE": 0.20, "WIDE": 0.65, "LONG": 0.15 }, "attack": { "FINISH": 0.25, "SPLIT": 0.50, "HOLD": 0.25 }, "defend": { "FINISH": 0.35, "SPLIT": 0.45, "HOLD": 0.20 } } },
+    { "id": "red-kite", "name": "RED KITE", "style": "Straight through the middle",
+      "weights": { "midfield": { "DRIVE": 0.55, "WIDE": 0.30, "LONG": 0.15 }, "attack": { "FINISH": 0.50, "SPLIT": 0.35, "HOLD": 0.15 }, "defend": { "FINISH": 0.50, "SPLIT": 0.35, "HOLD": 0.15 } } }
+  ]
+}

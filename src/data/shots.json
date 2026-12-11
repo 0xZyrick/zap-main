@@ -1,0 +1,317 @@
+{
+  "_note": "Axis: attack is +x, y up, z lateral. offset/lookOffset are metres from the anchor. fov in degrees. blend = spring smooth time in seconds. duration = hold time used by the tour. wide_broadcast stays close to the ball so the players read at match size; the full-stadium establishing view is kickoff_wide and is reserved for the match opening and restarts after a goal.",
+  "wide_broadcast": {
+    "anchor": "ball",
+    "offset": [
+      -14,
+      6,
+      0
+    ],
+    "lookAnchor": "ball",
+    "lookOffset": [
+      9,
+      1.2,
+      0
+    ],
+    "fov": 55,
+    "blend": 0.7,
+    "duration": 2.0
+  },
+  "kickoff_wide": {
+    "anchor": "ball",
+    "offset": [
+      -24,
+      15,
+      0
+    ],
+    "lookAnchor": "ball",
+    "lookOffset": [
+      10,
+      0,
+      0
+    ],
+    "fov": 52,
+    "blend": 0.9,
+    "duration": 2.0
+  },
+  "behind_carrier": {
+    "anchor": "carrier",
+    "offset": [
+      -5.5,
+      1.9,
+      0.6
+    ],
+    "lookAnchor": "carrier",
+    "lookOffset": [
+      14,
+      1.2,
+      0
+    ],
+    "fov": 56,
+    "blend": 0.5,
+    "duration": 2.0
+  },
+  "behind_defender": {
+    "anchor": "defender",
+    "offset": [
+      5.5,
+      1.9,
+      -0.6
+    ],
+    "lookAnchor": "defender",
+    "lookOffset": [
+      -14,
+      1.2,
+      0
+    ],
+    "fov": 56,
+    "blend": 0.5,
+    "duration": 2.0
+  },
+  "side_track": {
+    "anchor": "carrier",
+    "offset": [
+      2,
+      3.2,
+      -14
+    ],
+    "lookAnchor": "carrier",
+    "lookOffset": [
+      6,
+      1,
+      0
+    ],
+    "fov": 46,
+    "blend": 0.6,
+    "duration": 2.0
+  },
+  "goal_line": {
+    "anchor": "goal",
+    "offset": [
+      -9,
+      1.1,
+      6
+    ],
+    "lookAnchor": "goal",
+    "lookOffset": [
+      0,
+      1.2,
+      0
+    ],
+    "fov": 58,
+    "blend": 0.6,
+    "duration": 2.0
+  },
+  "keeper_cam": {
+    "anchor": "keeper",
+    "offset": [
+      3.2,
+      1.9,
+      0.9
+    ],
+    "lookAnchor": "keeper",
+    "lookOffset": [
+      -20,
+      1.3,
+      0
+    ],
+    "fov": 54,
+    "blend": 0.5,
+    "duration": 2.0
+  },
+  "celebration_orbit": {
+    "anchor": "carrier",
+    "offset": [
+      0,
+      1.8,
+      0
+    ],
+    "lookAnchor": "carrier",
+    "lookOffset": [
+      0,
+      1.3,
+      0
+    ],
+    "fov": 48,
+    "blend": 0.4,
+    "duration": 3.0,
+    "orbit": {
+      "radius": 6,
+      "degPerSec": 40,
+      "startDeg": 200
+    }
+  },
+  "replay_side": {
+    "anchor": "carrier",
+    "offset": [
+      8,
+      6,
+      -22
+    ],
+    "lookAnchor": "carrier",
+    "lookOffset": [
+      10,
+      1,
+      0
+    ],
+    "fov": 44,
+    "blend": 0.7,
+    "duration": 2.0
+  },
+  "commit_creep": {
+    "anchor": "carrier",
+    "offset": [
+      -10,
+      7.5,
+      2.5
+    ],
+    "lookAnchor": "carrier",
+    "lookOffset": [
+      14,
+      0,
+      2.5
+    ],
+    "fov": 72,
+    "blend": 0.7,
+    "duration": 5.0,
+    "drift": [
+      0.25,
+      -0.06,
+      0
+    ]
+  },
+  "track_ball_side": {
+    "anchor": "ball",
+    "offset": [
+      -2.5,
+      2.8,
+      -9.5
+    ],
+    "lookAnchor": "ball",
+    "lookOffset": [
+      4,
+      1,
+      0
+    ],
+    "fov": 50,
+    "blend": 0.45,
+    "duration": 2.0
+  },
+  "behind_ball_low": {
+    "anchor": "ball",
+    "offset": [
+      -6,
+      2.0,
+      0.4
+    ],
+    "lookAnchor": "ball",
+    "lookOffset": [
+      10,
+      1,
+      0
+    ],
+    "fov": 56,
+    "blend": 0.4,
+    "duration": 2.0
+  },
+  "track_ball_high": {
+    "anchor": "ball",
+    "offset": [
+      -16,
+      9,
+      -4
+    ],
+    "lookAnchor": "ball",
+    "lookOffset": [
+      6,
+      0,
+      0
+    ],
+    "fov": 50,
+    "blend": 0.5,
+    "duration": 2.0
+  },
+  "reverse_ball": {
+    "anchor": "ball",
+    "offset": [
+      7,
+      2.2,
+      -1
+    ],
+    "lookAnchor": "ball",
+    "lookOffset": [
+      -10,
+      1,
+      0
+    ],
+    "fov": 56,
+    "blend": 0.25,
+    "duration": 2.0
+  },
+  "commit_defend": {
+    "anchor": "carrier",
+    "offset": [
+      16,
+      10,
+      -1
+    ],
+    "lookAnchor": "carrier",
+    "lookOffset": [
+      6,
+      0,
+      -1
+    ],
+    "fov": 72,
+    "blend": 0.7,
+    "duration": 5.0,
+    "drift": [
+      -0.2,
+      -0.08,
+      0
+    ]
+  },
+  "celebration_goal": {
+    "anchor": "goal",
+    "offset": [
+      -7,
+      2.2,
+      0
+    ],
+    "lookAnchor": "goal",
+    "lookOffset": [
+      -3,
+      1.4,
+      0
+    ],
+    "fov": 50,
+    "blend": 0.4,
+    "duration": 3.0,
+    "orbit": {
+      "radius": 7,
+      "degPerSec": 35,
+      "startDeg": 180
+    }
+  },
+  "commit_defend2": {
+    "anchor": "defender",
+    "offset": [
+      11,
+      8.5,
+      -1
+    ],
+    "lookAnchor": "defender",
+    "lookOffset": [
+      -10,
+      0,
+      -1
+    ],
+    "fov": 72,
+    "blend": 0.7,
+    "duration": 5.0,
+    "drift": [
+      -0.15,
+      -0.05,
+      0
+    ]
+  }
+}

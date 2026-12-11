@@ -1,0 +1,1 @@
+{ "broadcastMs": 2000, "lockMs": 400, "revealMs": 1000, "consequenceMs": 3000, "fastFactor": 0.35 }

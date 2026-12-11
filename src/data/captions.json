@@ -1,0 +1,5 @@
+{
+  "mid": ["Midfield", "Open middle", "They press", "Channel ball", "Transition", "Break line", "Loose ball", "Tempo drops"],
+  "attack": ["In their box", "One chance", "Stretched", "Defence split"],
+  "defend": ["In your box", "Hold shape", "Danger", "Read them"]
+}

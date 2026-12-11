@@ -1,0 +1,6 @@
+{
+  "_note": "Used only when /play.html is opened without ?club=. League clubs live in ecosystems.ts.",
+  "you":  { "name": "AVNU", "code": "AVN", "color": "#2455D6", "shape": "shield" },
+  "them": { "name": "READY", "code": "RDY", "color": "#E66B32", "shape": "roundel" },
+  "keeper": "#E8943A"
+}

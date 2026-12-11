@@ -1,0 +1,38 @@
+{
+  "_note": "The other 15 players that fill the pitch out to 11 v 11. The seven cast actors (C, A, B, dC, dW, dL, K) come from situation2.json and perform the beats; everyone here holds their formation spot. Attack is always +x: 'h*' spots belong to the team attacking that way, 'a*' spots to the team defending it (their forwards are the counter outlets further back). 'K' only appears here for the midfield layout, where situation2.json has no keeper.",
+  "mid": {
+    "hK": { "at": [-49, 0], "face": 90 },
+    "hD1": { "at": [-31, -15], "face": 90 },
+    "hD2": { "at": [-35, -5], "face": 90 },
+    "hD3": { "at": [-34, 6], "face": 90 },
+    "hD4": { "at": [-30, 16], "face": 90 },
+    "hM1": { "at": [-18, 10], "face": 90 },
+    "hM2": { "at": [-10, -16], "face": 90 },
+    "hS1": { "at": [14, 3], "face": 90 },
+    "aD1": { "at": [26, -16], "face": -90 },
+    "aD2": { "at": [30, -6], "face": -90 },
+    "aD3": { "at": [29, 5], "face": -90 },
+    "aD4": { "at": [25, 15], "face": -90 },
+    "aF1": { "at": [-6, -22], "face": -90 },
+    "aF2": { "at": [-16, 20], "face": -90 },
+    "aF3": { "at": [4, 24], "face": -90 },
+    "K": { "at": [49, 0], "face": -90 }
+  },
+  "attack": {
+    "hK": { "at": [-47, 0], "face": 90 },
+    "hD1": { "at": [-14, -18], "face": 90 },
+    "hD2": { "at": [-20, -6], "face": 90 },
+    "hD3": { "at": [-19, 7], "face": 90 },
+    "hD4": { "at": [-13, 18], "face": 90 },
+    "hM1": { "at": [4, -14], "face": 90 },
+    "hM2": { "at": [10, 4], "face": 90 },
+    "hS1": { "at": [44, -9], "face": 90 },
+    "aD1": { "at": [28, -16], "face": -90 },
+    "aD2": { "at": [30, -5], "face": -90 },
+    "aD3": { "at": [29, 6], "face": -90 },
+    "aD4": { "at": [26, 16], "face": -90 },
+    "aF1": { "at": [12, -12], "face": -90 },
+    "aF2": { "at": [4, 6], "face": -90 },
+    "aF3": { "at": [14, 14], "face": -90 }
+  }
+}

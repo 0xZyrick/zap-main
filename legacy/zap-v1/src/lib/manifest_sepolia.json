@@ -1,0 +1,6042 @@
+{
+  "world": {
+    "class_hash": "0x1f77dfd5c4065f5233d8e46ba41753d496df6b264aafe33323b49433edc330f",
+    "address": "0x99d648eb94e5560bdefdcc8cc765b0399bed4df27be1fe8837567ad628f333",
+    "seed": "zapfc_v2",
+    "name": "zapfc",
+    "entrypoints": [
+      "uuid",
+      "set_metadata",
+      "register_namespace",
+      "register_event",
+      "register_model",
+      "register_contract",
+      "register_external_contract",
+      "register_library",
+      "init_contract",
+      "upgrade_event",
+      "upgrade_model",
+      "upgrade_contract",
+      "upgrade_external_contract",
+      "emit_event",
+      "emit_events",
+      "set_entity",
+      "set_entities",
+      "delete_entity",
+      "delete_entities",
+      "grant_owner",
+      "revoke_owner",
+      "grant_writer",
+      "revoke_writer",
+      "upgrade"
+    ]
+  },
+  "contracts": [
+    {
+      "address": "0x34e10b9de32efa9c7aacb23a4987c3755c9d6e2966b2840543b18d7ceb80413",
+      "class_hash": "0x13dbdd3be68e7eec500765b2af3a370a262f9f1ddda0296f50447ba5b7fa9c0",
+      "init_calldata": [],
+      "tag": "zapfc-game_actions",
+      "selector": "0xbf411d311bdda8dc7c210309c354bbd056c1aad3591fd6165c7fa3c9650ef8",
+      "systems": [
+        "start_game",
+        "submit_turn_action",
+        "continue_after_halftime",
+        "claim_game_reward",
+        "upgrade"
+      ]
+    },
+    {
+      "address": "0x3a4e1b378d9de52028cd7770cef8956f2dba86548cd4eabf94aebe607949dd1",
+      "class_hash": "0xa10639fb1fa9c46af59843b08a29b5f28e66937cb7daa845403017d77c6a1d",
+      "init_calldata": [],
+      "tag": "zapfc-market_actions",
+      "selector": "0x488f46bad535d3569a5a56af2c71d0f39b68559a84693f3b3c1c0eb0e17df44",
+      "systems": [
+        "list_card",
+        "buy_card",
+        "cancel_listing",
+        "purchase_card_from_shop",
+        "sell_card_to_shop",
+        "upgrade"
+      ]
+    },
+    {
+      "address": "0x5b4df3975b458271e690b8823b8de83b72ffd36b3b1f41ba399d67b890a5c9f",
+      "class_hash": "0x2fd622eab90098bcdbea9d7638f2decad6b6120cf210edcc11c92edaa6cdb56",
+      "init_calldata": [],
+      "tag": "zapfc-player_actions",
+      "selector": "0x36f83beed1127027799ab5ce8bd1ce2bccb9d9b28d6df47f0058782f2ef3318",
+      "systems": [
+        "register_player",
+        "set_formation",
+        "equip_starter",
+        "unequip_starter",
+        "rename_club",
+        "mint_card_to",
+        "claim_daily_mission",
+        "upgrade"
+      ]
+    },
+    {
+      "address": "0x3bc5d46fec7b12c142186126d4e0fc31e9f24a0d9afbcbdf7ced5ea399bee9f",
+      "class_hash": "0x195c226133ee039405fea62d0b8b79a703c4fbc749e102a20860f27976d58b",
+      "init_calldata": [],
+      "tag": "zapfc-pvp_actions",
+      "selector": "0x1dac5d49690b150e3b3d1192cb11da324500c81ebb75e4383e517c0d1619ed",
+      "systems": [
+        "create_room",
+        "join_room",
+        "cancel_room",
+        "commit_turn",
+        "reveal_turn",
+        "continue_after_halftime",
+        "claim_timeout",
+        "upgrade"
+      ]
+    }
+  ],
+  "libraries": [],
+  "models": [
+    {
+      "members": [
+        {
+          "name": "player",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": true
+        },
+        {
+          "name": "session_id",
+          "type": "core::integer::u64",
+          "key": false
+        }
+      ],
+      "class_hash": "0x78dd418aa2794542ed424bc588bf44a40004802ea18db7c23e58c4c69442f69",
+      "tag": "zapfc-ActiveGameSession",
+      "selector": "0x4d952bb57d4d9d32866e34eb1f5bde1b34113bf9fc5b08b3be694e6207c8ea1"
+    },
+    {
+      "members": [
+        {
+          "name": "wallet",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": true
+        },
+        {
+          "name": "mission_slot",
+          "type": "core::integer::u8",
+          "key": true
+        },
+        {
+          "name": "day",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "mission_type",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "progress",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "target",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "reward",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "claimed",
+          "type": "core::bool",
+          "key": false
+        }
+      ],
+      "class_hash": "0x2b76acfa834e4532fcc84049743a28a637814dd5670c199ca1d27499573c1d2",
+      "tag": "zapfc-DailyMission",
+      "selector": "0x530915f5b4d133dddb477bac2830d371af4c1e8639a49ded639e153c302112"
+    },
+    {
+      "members": [
+        {
+          "name": "wallet",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": true
+        },
+        {
+          "name": "formation_id",
+          "type": "core::felt252",
+          "key": false
+        },
+        {
+          "name": "starters",
+          "type": "zapfc_contracts::models::StarterSlots",
+          "key": false
+        },
+        {
+          "name": "team_stats",
+          "type": "zapfc_contracts::models::StatBlock",
+          "key": false
+        }
+      ],
+      "class_hash": "0x1788898eadd4605eed66068b72219c4801618d8728325914afc4964f62f7ae6",
+      "tag": "zapfc-FormationConfig",
+      "selector": "0x2cdede0f9312dc06bdc8258dc224e28e17b6e733823e6a44b35585bf63eb4e5"
+    },
+    {
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "player",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": false
+        },
+        {
+          "name": "cpu_power",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "state",
+          "type": "core::integer::u64",
+          "key": false
+        },
+        {
+          "name": "stats_packed",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "vrf_request_id",
+          "type": "core::integer::u64",
+          "key": false
+        }
+      ],
+      "class_hash": "0x5b9407f94a3f95168393e8a738fc1a1b990de515ddda12f36e49a41d6a693fd",
+      "tag": "zapfc-GameSession",
+      "selector": "0x54b450296a944e81b687a53c09f74d278195389f86ab6e6f4c29a9e7fa376cf"
+    },
+    {
+      "members": [
+        {
+          "name": "counter_id",
+          "type": "core::felt252",
+          "key": true
+        },
+        {
+          "name": "value",
+          "type": "core::integer::u64",
+          "key": false
+        }
+      ],
+      "class_hash": "0xd7dcb2a1456e7942805ba669f4409865e43ade63d0bf4562243304d00b7c39",
+      "tag": "zapfc-GlobalCounter",
+      "selector": "0x2beaf5bf7136a02d3a727de4d01b23b590ea74162beffb6b705ed327d0532b6"
+    },
+    {
+      "members": [
+        {
+          "name": "rank",
+          "type": "core::integer::u8",
+          "key": true
+        },
+        {
+          "name": "wallet",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": false
+        },
+        {
+          "name": "club_name",
+          "type": "core::felt252",
+          "key": false
+        },
+        {
+          "name": "rep",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "wins",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "best_streak",
+          "type": "core::integer::u32",
+          "key": false
+        }
+      ],
+      "class_hash": "0x3877ee959339fd6b23c76d8d72820f75701875809ec9f2c9be47ba3c778f825",
+      "tag": "zapfc-GlobalLeaderboard",
+      "selector": "0x16b09ee0e14e4c7a28fd62b436e99b2f1b0ddf83c8822161fd47cd80279cd32"
+    },
+    {
+      "members": [
+        {
+          "name": "listing_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "card_id",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "seller",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": false
+        },
+        {
+          "name": "price",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "active",
+          "type": "core::bool",
+          "key": false
+        }
+      ],
+      "class_hash": "0xd3a4f5580fa17b7216e939d798b5fb6201f9016443ca1271b31fd2047df2a8",
+      "tag": "zapfc-MarketListing",
+      "selector": "0x4a295bae4c897f4fcd96e542827eb3f24a935af4d44cde5cdb335ee99b5e3ac"
+    },
+    {
+      "members": [
+        {
+          "name": "wallet",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": true
+        },
+        {
+          "name": "club_name",
+          "type": "core::felt252",
+          "key": false
+        },
+        {
+          "name": "registered",
+          "type": "core::bool",
+          "key": false
+        },
+        {
+          "name": "rep",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "wins",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "losses",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "draws",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "streak",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "best_streak",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "coins",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "total_goals",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "clean_sheets",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "total_matches",
+          "type": "core::integer::u32",
+          "key": false
+        }
+      ],
+      "class_hash": "0x45d9e509e012b61daafa20818eb65ac730b79a9a79bacdab32fad40e0d02094",
+      "tag": "zapfc-PlayerRegistry",
+      "selector": "0x389aa8b68b99b8ea61e38b051bfe04b1505061af9733ebc2c728a6d9284ad1d"
+    },
+    {
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "home",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": false
+        },
+        {
+          "name": "away",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": false
+        },
+        {
+          "name": "lobby_status",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "state",
+          "type": "core::integer::u64",
+          "key": false
+        },
+        {
+          "name": "turn_stage",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "turn_deadline",
+          "type": "core::integer::u64",
+          "key": false
+        },
+        {
+          "name": "created_at",
+          "type": "core::integer::u64",
+          "key": false
+        }
+      ],
+      "class_hash": "0x142dd9c2425092f109766d20b3d4c32ae6abb8d8f2d1f939e51363fb84a4ce8",
+      "tag": "zapfc-PvpSession",
+      "selector": "0x1de77520b49ea37697de34d896266fa1aece34ba31cdfe68d08906a4c7498d5"
+    },
+    {
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "turn_number",
+          "type": "core::integer::u8",
+          "key": true
+        },
+        {
+          "name": "player",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": true
+        },
+        {
+          "name": "committed",
+          "type": "core::bool",
+          "key": false
+        },
+        {
+          "name": "commit_hash",
+          "type": "core::felt252",
+          "key": false
+        },
+        {
+          "name": "submitted_at",
+          "type": "core::integer::u64",
+          "key": false
+        }
+      ],
+      "class_hash": "0x6ffb8ffca46e01c4e254aecdf65afb8ccf65b0018c8d55a417b0d455f7bd638",
+      "tag": "zapfc-PvpTurnCommit",
+      "selector": "0x7b1a22bff540f7d76fc5ef3494646f4f10e4efbc22b32801310711754c9258c"
+    },
+    {
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "turn_number",
+          "type": "core::integer::u8",
+          "key": true
+        },
+        {
+          "name": "player",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": true
+        },
+        {
+          "name": "revealed",
+          "type": "core::bool",
+          "key": false
+        },
+        {
+          "name": "action",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "salt",
+          "type": "core::felt252",
+          "key": false
+        },
+        {
+          "name": "revealed_at",
+          "type": "core::integer::u64",
+          "key": false
+        }
+      ],
+      "class_hash": "0x40f8859936c58e3cfa67deffe8d3955643accd44a39ace2b0587ee8845b7aca",
+      "tag": "zapfc-PvpTurnReveal",
+      "selector": "0x5fc0d0c4c8e0c96b79d23386c32b21514e41b9eca04d9cfee01773664ea654d"
+    },
+    {
+      "members": [
+        {
+          "name": "card_id",
+          "type": "core::integer::u32",
+          "key": true
+        },
+        {
+          "name": "name",
+          "type": "core::felt252",
+          "key": false
+        },
+        {
+          "name": "role",
+          "type": "core::felt252",
+          "key": false
+        },
+        {
+          "name": "rarity",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "boost",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "number",
+          "type": "core::felt252",
+          "key": false
+        },
+        {
+          "name": "cost",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "owner",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": false
+        },
+        {
+          "name": "minted",
+          "type": "core::bool",
+          "key": false
+        },
+        {
+          "name": "is_listed",
+          "type": "core::bool",
+          "key": false
+        }
+      ],
+      "class_hash": "0x5222bcb6b7474cf3ba43ec1f0b7fd9c8926dc82895d9ad5ad3334c6da96a740",
+      "tag": "zapfc-SquadNFT",
+      "selector": "0x4b53856ff95590fa8afac6cfc96dd577ff2d12f7a64025739e529506be12364"
+    },
+    {
+      "members": [
+        {
+          "name": "bracket_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "creator",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": false
+        },
+        {
+          "name": "stake_pool",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "max_players",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "player_count",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "status",
+          "type": "core::integer::u8",
+          "key": false
+        }
+      ],
+      "class_hash": "0x555b63b09c52e28ada90434bbcad773cce3d886b2da68ed9cba59e49ef75d68",
+      "tag": "zapfc-TournamentBracket",
+      "selector": "0xc78545361a0c7a320aec039f1d26b9022672b7465ebb4523ccb15e49707cbc"
+    },
+    {
+      "members": [
+        {
+          "name": "bracket_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "player",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": true
+        },
+        {
+          "name": "seed",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "wins",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "eliminated",
+          "type": "core::bool",
+          "key": false
+        }
+      ],
+      "class_hash": "0x19f205905666c4bfbe1e4eb9d9d03cbec5cc975d0ded856280925d9f3926f48",
+      "tag": "zapfc-TournamentParticipant",
+      "selector": "0x5696d2776c37702d43bef1d7302b561a07889f38e7637323566a30de1878c14"
+    },
+    {
+      "members": [
+        {
+          "name": "request_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "session_id",
+          "type": "core::integer::u64",
+          "key": false
+        },
+        {
+          "name": "fulfilled",
+          "type": "core::bool",
+          "key": false
+        }
+      ],
+      "class_hash": "0x532893e6d0e71e6a7cc22d8b2c3ef36cd9efd29bf9b5fe634533a7be474fad1",
+      "tag": "zapfc-VRFRequest",
+      "selector": "0x647bae339ac5bc0cac4063b9b7ddbe6fb854b9e0cea0bf2395192bff2487d82"
+    }
+  ],
+  "events": [
+    {
+      "members": [
+        {
+          "name": "listing_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "card_id",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "seller",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": false
+        },
+        {
+          "name": "price",
+          "type": "core::integer::u32",
+          "key": false
+        }
+      ],
+      "class_hash": "0x5febcc0cdde49d01efa74aa6dd945812d79d20050d6876edc271d90fc8981e1",
+      "tag": "zapfc-CardListed",
+      "selector": "0x5ab0c3aa75b408bf2029fa7fa9dd7ab8a96702050180ea305e28c5b46af4065"
+    },
+    {
+      "members": [
+        {
+          "name": "card_id",
+          "type": "core::integer::u32",
+          "key": true
+        },
+        {
+          "name": "receiver",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": false
+        },
+        {
+          "name": "role",
+          "type": "core::felt252",
+          "key": false
+        },
+        {
+          "name": "rarity",
+          "type": "core::integer::u8",
+          "key": false
+        }
+      ],
+      "class_hash": "0x4e7233b16874dd67e5c0a4e5bbb9079cdaca006fe3c2ac169df708c8bf4f75c",
+      "tag": "zapfc-CardMinted",
+      "selector": "0x517be5dcf87a1a87360790893317c8508fceeaadaad1fc727c27392b396a79f"
+    },
+    {
+      "members": [
+        {
+          "name": "buyer",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": true
+        },
+        {
+          "name": "card_id",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "price",
+          "type": "core::integer::u32",
+          "key": false
+        }
+      ],
+      "class_hash": "0x6c40dece1389b54343282262daef0fb1003fc6eeaf437a54842c6d419383004",
+      "tag": "zapfc-CardPurchasedFromShop",
+      "selector": "0x6142acb27519528d9b42ea566b5dff9e1bf0b4943c7b7f68ac194486963c580"
+    },
+    {
+      "members": [
+        {
+          "name": "listing_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "card_id",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "seller",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": false
+        },
+        {
+          "name": "buyer",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": false
+        },
+        {
+          "name": "price",
+          "type": "core::integer::u32",
+          "key": false
+        }
+      ],
+      "class_hash": "0x24442e4c707c1d01ecf7f1ede0f3434d4caa9bef5f2a871fd89c06d7e13471d",
+      "tag": "zapfc-CardSold",
+      "selector": "0x58b43edb477f9ba489201018d182fc5264e311db32516abff0a94c89fa277d9"
+    },
+    {
+      "members": [
+        {
+          "name": "seller",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": true
+        },
+        {
+          "name": "card_id",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "refund",
+          "type": "core::integer::u32",
+          "key": false
+        }
+      ],
+      "class_hash": "0x677e9e19894a41f704606627aaca81f7aeb011ff32e203d357c7d29fd87bb55",
+      "tag": "zapfc-CardSoldToShop",
+      "selector": "0x6d4c7ab3813a93a1b31b411c28a705dd91ac0cdb36df0012ae32f155fca1801"
+    },
+    {
+      "members": [
+        {
+          "name": "wallet",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": true
+        },
+        {
+          "name": "formation_id",
+          "type": "core::felt252",
+          "key": false
+        },
+        {
+          "name": "team_stats",
+          "type": "zapfc_contracts::models::StatBlock",
+          "key": false
+        }
+      ],
+      "class_hash": "0x6386330c739de6a11c77d19b910ed12cef870c4201bfc44002dbde06c9973d7",
+      "tag": "zapfc-FormationChanged",
+      "selector": "0x7bc886b5a4506f92e9b1423af5ae6dced3e304a9966a196cdb9f5093e962516"
+    },
+    {
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "player",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": true
+        },
+        {
+          "name": "score_h",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "score_a",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "outcome",
+          "type": "core::integer::u8",
+          "key": false
+        }
+      ],
+      "class_hash": "0x10fadfc03b31617c0f974afefdcb9710be14ef3c24193ae0e399ca9c7ed1be2",
+      "tag": "zapfc-GameFinished",
+      "selector": "0x2d873459a8069e3e13c1e934a1adb22f665e5b23731e384a3ec3056f07e8a03"
+    },
+    {
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "player",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": true
+        },
+        {
+          "name": "cpu_name",
+          "type": "core::felt252",
+          "key": false
+        },
+        {
+          "name": "cpu_power",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "player_stats",
+          "type": "zapfc_contracts::models::StatBlock",
+          "key": false
+        }
+      ],
+      "class_hash": "0x70e9a9b5d42101855ceb8a3e1c3c243deb222c6f5aea62224c4815d3d2e4ff9",
+      "tag": "zapfc-GameStarted",
+      "selector": "0x53246e4005c424cc714cd8d828012ead8d9b9fa0aaf8d4a3697bb6e9c0a5663"
+    },
+    {
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "score_h",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "score_a",
+          "type": "core::integer::u8",
+          "key": false
+        }
+      ],
+      "class_hash": "0x4b1a1e70a05358aed950ff9a3acda9672db0b0e59064c3005cf8efd260aa2c4",
+      "tag": "zapfc-HalftimeReached",
+      "selector": "0x7340822238d8801e585ea05834a1bf22619029ddd89f51ae5a4219f44a2780d"
+    },
+    {
+      "members": [
+        {
+          "name": "listing_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "card_id",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "seller",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": false
+        }
+      ],
+      "class_hash": "0x4c415e78bb0639f154941400b8e6bd66fa1b7243f84f61d55f32a316a4494b3",
+      "tag": "zapfc-ListingCancelled",
+      "selector": "0x3ef4b75da1b63174f034fed6283a09292b90f42390f6693bffff530a66e96c7"
+    },
+    {
+      "members": [
+        {
+          "name": "wallet",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": true
+        },
+        {
+          "name": "mission_slot",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "mission_type",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "reward",
+          "type": "core::integer::u32",
+          "key": false
+        }
+      ],
+      "class_hash": "0x57132437b1a42f1399658fc62c950ba17675a9c3dad191104a45c3686ef02ec",
+      "tag": "zapfc-MissionClaimed",
+      "selector": "0x37788b42526ba44e060ddb4d9ba65e8adea33d9ca7756ce58580832f3802385"
+    },
+    {
+      "members": [
+        {
+          "name": "wallet",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": true
+        },
+        {
+          "name": "club_name",
+          "type": "core::felt252",
+          "key": false
+        }
+      ],
+      "class_hash": "0x4c9e51c9d72acf33f027e3f145d3c469c8ecab4c1b4e5501fa6334a082bbbe",
+      "tag": "zapfc-PlayerRegistered",
+      "selector": "0x444256c868243410db3351bbfd0cf1ff594b3ec356fe1b8c39d61141c7bd04d"
+    },
+    {
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "score_h",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "score_a",
+          "type": "core::integer::u8",
+          "key": false
+        }
+      ],
+      "class_hash": "0x5820482982650be2ad8d7db3c08460fa1f1cb43fa776c64fa812c800d37c58e",
+      "tag": "zapfc-PvpHalftimeReached",
+      "selector": "0xe0fd4c7fffdc0f65a58e734228423283499ee6e1cadfc498e73a3d83f8f87d"
+    },
+    {
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "home",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": true
+        },
+        {
+          "name": "away",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": false
+        },
+        {
+          "name": "score_h",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "score_a",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "outcome",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "forfeited",
+          "type": "core::bool",
+          "key": false
+        }
+      ],
+      "class_hash": "0x4a184039d83191f936a8b82760465223238be0b157bd071e256cd1d8673aed6",
+      "tag": "zapfc-PvpMatchFinished",
+      "selector": "0x2ed9f6b91ef53d3623da1d7894a40d9e20aa02135e07f4d2f590a16e9c46f9"
+    },
+    {
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "home",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": true
+        },
+        {
+          "name": "away",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": false
+        }
+      ],
+      "class_hash": "0x279064e67203f03e56ea5e3c2492b5c1ed8ded7c5220bb0b00826dd021d21f0",
+      "tag": "zapfc-PvpMatchStarted",
+      "selector": "0x2027442b32e026c483c9338467788e4c3fd5374331efa6ca9bca963e529f231"
+    },
+    {
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "turn_number",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "situation",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "home_read",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "away_read",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "matchup_result",
+          "type": "core::integer::u8",
+          "key": false
+        }
+      ],
+      "class_hash": "0x4d7399940fc9afc98b969a7d6a3b5e3dabac55a9ad57627d1cd38c1c9345899",
+      "tag": "zapfc-PvpReadMatchupResolved",
+      "selector": "0x69c9f0cf2397b6728ac10694eccb38aeaeb522f3affc80acd90ee6535187aa3"
+    },
+    {
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "player",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": true
+        },
+        {
+          "name": "rep_gained",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "rep_lost",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "coins_gained",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "new_rep",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "new_coins",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "new_streak",
+          "type": "core::integer::u32",
+          "key": false
+        }
+      ],
+      "class_hash": "0x1eaf18d2bf524c1e82d1c8de4138c551ebc2595545c6ba785e24c6cd3147f1d",
+      "tag": "zapfc-PvpRewardClaimed",
+      "selector": "0x1c4686564ee90d59dc21b95a5ce5cddbbe408e11697466afd7d158ee02eec9d"
+    },
+    {
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "cancelled_at",
+          "type": "core::integer::u64",
+          "key": false
+        }
+      ],
+      "class_hash": "0x3c8e87d2f514a10cf075b53a9e94463547b7161308da46336bc781f342f6a39",
+      "tag": "zapfc-PvpRoomCancelled",
+      "selector": "0x63e4a37143adc2284fafeeed40b6469e830c3e4768555098e97066bca62ba82"
+    },
+    {
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "home",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": false
+        },
+        {
+          "name": "created_at",
+          "type": "core::integer::u64",
+          "key": false
+        }
+      ],
+      "class_hash": "0x5790c1c3076841643add1959e174eea03f893a2a7df3a5fbd49b0188e8ba810",
+      "tag": "zapfc-PvpRoomCreated",
+      "selector": "0x4954a50c27ab6b10d20f50552c668c3d73c82e69cd38b38116e5ab7d9d3ec2c"
+    },
+    {
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "player",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": true
+        },
+        {
+          "name": "turn_number",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "reveal_deadline",
+          "type": "core::integer::u64",
+          "key": false
+        }
+      ],
+      "class_hash": "0x7aa9b66b62624cd7eb9f6c8c6055cc35d702bf4d04e7414476a738658885ed5",
+      "tag": "zapfc-PvpTurnCommitted",
+      "selector": "0x111749ea456c2de19af81dfc6aeefad66ae5b03bb3ef8e3ea7a689a28edc825"
+    },
+    {
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "turn_number",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "phase",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "home_action",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "away_action",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "success",
+          "type": "core::bool",
+          "key": false
+        },
+        {
+          "name": "score_h",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "score_a",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "next_phase",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "rate_bps",
+          "type": "core::integer::u32",
+          "key": false
+        }
+      ],
+      "class_hash": "0x7da0b3841fdfdeb15b7d9ded79cf3660d436129a950c84fddc7203e6f189260",
+      "tag": "zapfc-PvpTurnResolved",
+      "selector": "0x142b91779d5bdbf4896a51c6aa1cfc09a1a2cd06bd7ed3bda1c443d9cf5e591"
+    },
+    {
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "player",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": true
+        },
+        {
+          "name": "turn_number",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "action",
+          "type": "core::integer::u8",
+          "key": false
+        }
+      ],
+      "class_hash": "0x67a8bcbef88547ad7f37224b3de77987d99d8fb1831d7cf6d070c28ddd62a3f",
+      "tag": "zapfc-PvpTurnRevealed",
+      "selector": "0x3ece96bf79ea81ecfaaed04d35fcda39ebe16ab025da9ff0937758f42a4cb98"
+    },
+    {
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "turn_number",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "situation",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "player_read",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "opponent_read",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "matchup_result",
+          "type": "core::integer::u8",
+          "key": false
+        }
+      ],
+      "class_hash": "0x78aff1a8bb205d5b2653814fd214a3eb9e6435b05dbd0ce88d11c29e446841c",
+      "tag": "zapfc-ReadMatchupResolved",
+      "selector": "0x4df70cbb98943e05a242bd57a58f0329956f6dece81844da86b816e32267318"
+    },
+    {
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "player",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": true
+        },
+        {
+          "name": "rep_gained",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "rep_lost",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "coins_gained",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "new_rep",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "new_coins",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "new_streak",
+          "type": "core::integer::u32",
+          "key": false
+        }
+      ],
+      "class_hash": "0x5b295615c02d0c90e807f9f804d0e1c22825f7230faf55ce57454f7e7316cdd",
+      "tag": "zapfc-RewardClaimed",
+      "selector": "0x5662fff4856b97a34723b6b8c2e712feedc71b59de32c43a68a1a9f6418be6"
+    },
+    {
+      "members": [
+        {
+          "name": "wallet",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "key": true
+        },
+        {
+          "name": "card_id",
+          "type": "core::integer::u32",
+          "key": false
+        },
+        {
+          "name": "role",
+          "type": "core::felt252",
+          "key": false
+        }
+      ],
+      "class_hash": "0x6a9e8965dec5e4ced716b52d85df192f932619cd09497232d69e201d9ce84e9",
+      "tag": "zapfc-StarterEquipped",
+      "selector": "0x271a4c357b62287694c8bbb473ecc152d898c7482e432efc3d5909344d1254e"
+    },
+    {
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64",
+          "key": true
+        },
+        {
+          "name": "turn_number",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "phase",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "player_action",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "cpu_action",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "vrf_seed",
+          "type": "core::integer::u128",
+          "key": false
+        },
+        {
+          "name": "success",
+          "type": "core::bool",
+          "key": false
+        },
+        {
+          "name": "score_h",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "score_a",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "next_phase",
+          "type": "core::integer::u8",
+          "key": false
+        },
+        {
+          "name": "rate_bps",
+          "type": "core::integer::u32",
+          "key": false
+        }
+      ],
+      "class_hash": "0x4d91be07c310f67537a53bab85423b0cfa1a017fb23bafdc996ce7756ca25c8",
+      "tag": "zapfc-TurnResolved",
+      "selector": "0x6bfb5f4d4a3ceab251e9dede3dc34fb684d790734bbb6037a627c6c4ff3b561"
+    }
+  ],
+  "external_contracts": [],
+  "abis": [
+    {
+      "type": "constructor",
+      "name": "constructor",
+      "inputs": []
+    },
+    {
+      "type": "struct",
+      "name": "core::array::Span::<(core::felt252, dojo::meta::introspect::Ty)>",
+      "members": [
+        {
+          "name": "snapshot",
+          "type": "@core::array::Array::<(core::felt252, dojo::meta::introspect::Ty)>"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "core::array::Span::<core::array::Span::<core::felt252>>",
+      "members": [
+        {
+          "name": "snapshot",
+          "type": "@core::array::Array::<core::array::Span::<core::felt252>>"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "core::array::Span::<core::felt252>",
+      "members": [
+        {
+          "name": "snapshot",
+          "type": "@core::array::Array::<core::felt252>"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "core::array::Span::<core::integer::u8>",
+      "members": [
+        {
+          "name": "snapshot",
+          "type": "@core::array::Array::<core::integer::u8>"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "core::array::Span::<dojo::meta::introspect::Member>",
+      "members": [
+        {
+          "name": "snapshot",
+          "type": "@core::array::Array::<dojo::meta::introspect::Member>"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "core::array::Span::<dojo::meta::introspect::Ty>",
+      "members": [
+        {
+          "name": "snapshot",
+          "type": "@core::array::Array::<dojo::meta::introspect::Ty>"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "core::array::Span::<dojo::meta::layout::FieldLayout>",
+      "members": [
+        {
+          "name": "snapshot",
+          "type": "@core::array::Array::<dojo::meta::layout::FieldLayout>"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "core::array::Span::<dojo::meta::layout::Layout>",
+      "members": [
+        {
+          "name": "snapshot",
+          "type": "@core::array::Array::<dojo::meta::layout::Layout>"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "core::array::Span::<dojo::model::definition::ModelIndex>",
+      "members": [
+        {
+          "name": "snapshot",
+          "type": "@core::array::Array::<dojo::model::definition::ModelIndex>"
+        }
+      ]
+    },
+    {
+      "type": "enum",
+      "name": "core::bool",
+      "variants": [
+        {
+          "name": "False",
+          "type": "()"
+        },
+        {
+          "name": "True",
+          "type": "()"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "core::byte_array::ByteArray",
+      "members": [
+        {
+          "name": "data",
+          "type": "core::array::Array::<core::bytes_31::bytes31>"
+        },
+        {
+          "name": "pending_word",
+          "type": "core::felt252"
+        },
+        {
+          "name": "pending_word_len",
+          "type": "core::internal::bounded_int::BoundedInt::<0, 30>"
+        }
+      ]
+    },
+    {
+      "type": "enum",
+      "name": "core::option::Option::<core::integer::u32>",
+      "variants": [
+        {
+          "name": "Some",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "None",
+          "type": "()"
+        }
+      ]
+    },
+    {
+      "type": "interface",
+      "name": "dojo::contract::components::upgradeable::IUpgradeable",
+      "items": [
+        {
+          "type": "function",
+          "name": "upgrade",
+          "inputs": [
+            {
+              "name": "new_class_hash",
+              "type": "core::starknet::class_hash::ClassHash"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "dojo::contract::components::upgradeable::upgradeable_cpt::Event",
+      "kind": "enum",
+      "variants": [
+        {
+          "name": "Upgraded",
+          "type": "dojo::contract::components::upgradeable::upgradeable_cpt::Upgraded",
+          "kind": "nested"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "dojo::contract::components::upgradeable::upgradeable_cpt::Upgraded",
+      "kind": "struct",
+      "members": [
+        {
+          "name": "class_hash",
+          "type": "core::starknet::class_hash::ClassHash",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "interface",
+      "name": "dojo::contract::components::world_provider::IWorldProvider",
+      "items": [
+        {
+          "type": "function",
+          "name": "world_dispatcher",
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "dojo::world::iworld::IWorldDispatcher"
+            }
+          ],
+          "state_mutability": "view"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "dojo::contract::components::world_provider::world_provider_cpt::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "interface",
+      "name": "dojo::contract::interface::IContract",
+      "items": []
+    },
+    {
+      "type": "struct",
+      "name": "dojo::event::event::EventDef",
+      "members": [
+        {
+          "name": "name",
+          "type": "core::byte_array::ByteArray"
+        },
+        {
+          "name": "layout",
+          "type": "dojo::meta::layout::Layout"
+        },
+        {
+          "name": "schema",
+          "type": "dojo::meta::introspect::Struct"
+        }
+      ]
+    },
+    {
+      "type": "interface",
+      "name": "dojo::event::interface::IEvent",
+      "items": [
+        {
+          "type": "function",
+          "name": "definition",
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "dojo::event::event::EventDef"
+            }
+          ],
+          "state_mutability": "view"
+        }
+      ]
+    },
+    {
+      "type": "interface",
+      "name": "dojo::meta::interface::IDeployedResource",
+      "items": [
+        {
+          "type": "function",
+          "name": "dojo_name",
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "core::byte_array::ByteArray"
+            }
+          ],
+          "state_mutability": "view"
+        }
+      ]
+    },
+    {
+      "type": "interface",
+      "name": "dojo::meta::interface::IStoredResource",
+      "items": [
+        {
+          "type": "function",
+          "name": "layout",
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "dojo::meta::layout::Layout"
+            }
+          ],
+          "state_mutability": "view"
+        },
+        {
+          "type": "function",
+          "name": "schema",
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "dojo::meta::introspect::Struct"
+            }
+          ],
+          "state_mutability": "view"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "dojo::meta::introspect::Enum",
+      "members": [
+        {
+          "name": "name",
+          "type": "core::felt252"
+        },
+        {
+          "name": "attrs",
+          "type": "core::array::Span::<core::felt252>"
+        },
+        {
+          "name": "children",
+          "type": "core::array::Span::<(core::felt252, dojo::meta::introspect::Ty)>"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "dojo::meta::introspect::Member",
+      "members": [
+        {
+          "name": "name",
+          "type": "core::felt252"
+        },
+        {
+          "name": "attrs",
+          "type": "core::array::Span::<core::felt252>"
+        },
+        {
+          "name": "ty",
+          "type": "dojo::meta::introspect::Ty"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "dojo::meta::introspect::Struct",
+      "members": [
+        {
+          "name": "name",
+          "type": "core::felt252"
+        },
+        {
+          "name": "attrs",
+          "type": "core::array::Span::<core::felt252>"
+        },
+        {
+          "name": "children",
+          "type": "core::array::Span::<dojo::meta::introspect::Member>"
+        }
+      ]
+    },
+    {
+      "type": "enum",
+      "name": "dojo::meta::introspect::Ty",
+      "variants": [
+        {
+          "name": "Primitive",
+          "type": "core::felt252"
+        },
+        {
+          "name": "Struct",
+          "type": "dojo::meta::introspect::Struct"
+        },
+        {
+          "name": "Enum",
+          "type": "dojo::meta::introspect::Enum"
+        },
+        {
+          "name": "Tuple",
+          "type": "core::array::Span::<dojo::meta::introspect::Ty>"
+        },
+        {
+          "name": "Array",
+          "type": "core::array::Span::<dojo::meta::introspect::Ty>"
+        },
+        {
+          "name": "ByteArray",
+          "type": "()"
+        },
+        {
+          "name": "FixedArray",
+          "type": "(core::array::Span::<dojo::meta::introspect::Ty>, core::integer::u32)"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "dojo::meta::layout::FieldLayout",
+      "members": [
+        {
+          "name": "selector",
+          "type": "core::felt252"
+        },
+        {
+          "name": "layout",
+          "type": "dojo::meta::layout::Layout"
+        }
+      ]
+    },
+    {
+      "type": "enum",
+      "name": "dojo::meta::layout::Layout",
+      "variants": [
+        {
+          "name": "Fixed",
+          "type": "core::array::Span::<core::integer::u8>"
+        },
+        {
+          "name": "Struct",
+          "type": "core::array::Span::<dojo::meta::layout::FieldLayout>"
+        },
+        {
+          "name": "Tuple",
+          "type": "core::array::Span::<dojo::meta::layout::Layout>"
+        },
+        {
+          "name": "Array",
+          "type": "core::array::Span::<dojo::meta::layout::Layout>"
+        },
+        {
+          "name": "ByteArray",
+          "type": "()"
+        },
+        {
+          "name": "Enum",
+          "type": "core::array::Span::<dojo::meta::layout::FieldLayout>"
+        },
+        {
+          "name": "FixedArray",
+          "type": "(core::array::Span::<dojo::meta::layout::Layout>, core::integer::u32)"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "dojo::model::definition::ModelDef",
+      "members": [
+        {
+          "name": "name",
+          "type": "core::byte_array::ByteArray"
+        },
+        {
+          "name": "layout",
+          "type": "dojo::meta::layout::Layout"
+        },
+        {
+          "name": "schema",
+          "type": "dojo::meta::introspect::Struct"
+        },
+        {
+          "name": "packed_size",
+          "type": "core::option::Option::<core::integer::u32>"
+        },
+        {
+          "name": "unpacked_size",
+          "type": "core::option::Option::<core::integer::u32>"
+        }
+      ]
+    },
+    {
+      "type": "enum",
+      "name": "dojo::model::definition::ModelIndex",
+      "variants": [
+        {
+          "name": "Keys",
+          "type": "core::array::Span::<core::felt252>"
+        },
+        {
+          "name": "Id",
+          "type": "core::felt252"
+        },
+        {
+          "name": "MemberId",
+          "type": "(core::felt252, core::felt252)"
+        }
+      ]
+    },
+    {
+      "type": "interface",
+      "name": "dojo::model::interface::IModel",
+      "items": [
+        {
+          "type": "function",
+          "name": "unpacked_size",
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "core::option::Option::<core::integer::u32>"
+            }
+          ],
+          "state_mutability": "view"
+        },
+        {
+          "type": "function",
+          "name": "packed_size",
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "core::option::Option::<core::integer::u32>"
+            }
+          ],
+          "state_mutability": "view"
+        },
+        {
+          "type": "function",
+          "name": "definition",
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "dojo::model::definition::ModelDef"
+            }
+          ],
+          "state_mutability": "view"
+        },
+        {
+          "type": "function",
+          "name": "use_legacy_storage",
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "core::bool"
+            }
+          ],
+          "state_mutability": "view"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "dojo::model::metadata::ResourceMetadata",
+      "members": [
+        {
+          "name": "resource_id",
+          "type": "core::felt252"
+        },
+        {
+          "name": "metadata_uri",
+          "type": "core::byte_array::ByteArray"
+        },
+        {
+          "name": "metadata_hash",
+          "type": "core::felt252"
+        }
+      ]
+    },
+    {
+      "type": "interface",
+      "name": "dojo::world::iworld::IUpgradeableWorld",
+      "items": [
+        {
+          "type": "function",
+          "name": "upgrade",
+          "inputs": [
+            {
+              "name": "new_class_hash",
+              "type": "core::starknet::class_hash::ClassHash"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        }
+      ]
+    },
+    {
+      "type": "interface",
+      "name": "dojo::world::iworld::IWorld",
+      "items": [
+        {
+          "type": "function",
+          "name": "resource",
+          "inputs": [
+            {
+              "name": "selector",
+              "type": "core::felt252"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "dojo::world::resource::Resource"
+            }
+          ],
+          "state_mutability": "view"
+        },
+        {
+          "type": "function",
+          "name": "world_version",
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "core::felt252"
+            }
+          ],
+          "state_mutability": "view"
+        },
+        {
+          "type": "function",
+          "name": "uuid",
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "core::integer::u32"
+            }
+          ],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "metadata",
+          "inputs": [
+            {
+              "name": "resource_selector",
+              "type": "core::felt252"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "dojo::model::metadata::ResourceMetadata"
+            }
+          ],
+          "state_mutability": "view"
+        },
+        {
+          "type": "function",
+          "name": "set_metadata",
+          "inputs": [
+            {
+              "name": "metadata",
+              "type": "dojo::model::metadata::ResourceMetadata"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "register_namespace",
+          "inputs": [
+            {
+              "name": "namespace",
+              "type": "core::byte_array::ByteArray"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "register_event",
+          "inputs": [
+            {
+              "name": "namespace",
+              "type": "core::byte_array::ByteArray"
+            },
+            {
+              "name": "class_hash",
+              "type": "core::starknet::class_hash::ClassHash"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "register_model",
+          "inputs": [
+            {
+              "name": "namespace",
+              "type": "core::byte_array::ByteArray"
+            },
+            {
+              "name": "class_hash",
+              "type": "core::starknet::class_hash::ClassHash"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "register_contract",
+          "inputs": [
+            {
+              "name": "salt",
+              "type": "core::felt252"
+            },
+            {
+              "name": "namespace",
+              "type": "core::byte_array::ByteArray"
+            },
+            {
+              "name": "class_hash",
+              "type": "core::starknet::class_hash::ClassHash"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "core::starknet::contract_address::ContractAddress"
+            }
+          ],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "register_external_contract",
+          "inputs": [
+            {
+              "name": "namespace",
+              "type": "core::byte_array::ByteArray"
+            },
+            {
+              "name": "contract_name",
+              "type": "core::byte_array::ByteArray"
+            },
+            {
+              "name": "instance_name",
+              "type": "core::byte_array::ByteArray"
+            },
+            {
+              "name": "contract_address",
+              "type": "core::starknet::contract_address::ContractAddress"
+            },
+            {
+              "name": "block_number",
+              "type": "core::integer::u64"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "register_library",
+          "inputs": [
+            {
+              "name": "namespace",
+              "type": "core::byte_array::ByteArray"
+            },
+            {
+              "name": "class_hash",
+              "type": "core::starknet::class_hash::ClassHash"
+            },
+            {
+              "name": "name",
+              "type": "core::byte_array::ByteArray"
+            },
+            {
+              "name": "version",
+              "type": "core::byte_array::ByteArray"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "core::starknet::class_hash::ClassHash"
+            }
+          ],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "init_contract",
+          "inputs": [
+            {
+              "name": "selector",
+              "type": "core::felt252"
+            },
+            {
+              "name": "init_calldata",
+              "type": "core::array::Span::<core::felt252>"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "upgrade_event",
+          "inputs": [
+            {
+              "name": "namespace",
+              "type": "core::byte_array::ByteArray"
+            },
+            {
+              "name": "class_hash",
+              "type": "core::starknet::class_hash::ClassHash"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "upgrade_model",
+          "inputs": [
+            {
+              "name": "namespace",
+              "type": "core::byte_array::ByteArray"
+            },
+            {
+              "name": "class_hash",
+              "type": "core::starknet::class_hash::ClassHash"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "upgrade_contract",
+          "inputs": [
+            {
+              "name": "namespace",
+              "type": "core::byte_array::ByteArray"
+            },
+            {
+              "name": "class_hash",
+              "type": "core::starknet::class_hash::ClassHash"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "core::starknet::class_hash::ClassHash"
+            }
+          ],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "upgrade_external_contract",
+          "inputs": [
+            {
+              "name": "namespace",
+              "type": "core::byte_array::ByteArray"
+            },
+            {
+              "name": "instance_name",
+              "type": "core::byte_array::ByteArray"
+            },
+            {
+              "name": "contract_address",
+              "type": "core::starknet::contract_address::ContractAddress"
+            },
+            {
+              "name": "block_number",
+              "type": "core::integer::u64"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "emit_event",
+          "inputs": [
+            {
+              "name": "event_selector",
+              "type": "core::felt252"
+            },
+            {
+              "name": "keys",
+              "type": "core::array::Span::<core::felt252>"
+            },
+            {
+              "name": "values",
+              "type": "core::array::Span::<core::felt252>"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "emit_events",
+          "inputs": [
+            {
+              "name": "event_selector",
+              "type": "core::felt252"
+            },
+            {
+              "name": "keys",
+              "type": "core::array::Span::<core::array::Span::<core::felt252>>"
+            },
+            {
+              "name": "values",
+              "type": "core::array::Span::<core::array::Span::<core::felt252>>"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "entity",
+          "inputs": [
+            {
+              "name": "model_selector",
+              "type": "core::felt252"
+            },
+            {
+              "name": "index",
+              "type": "dojo::model::definition::ModelIndex"
+            },
+            {
+              "name": "layout",
+              "type": "dojo::meta::layout::Layout"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "core::array::Span::<core::felt252>"
+            }
+          ],
+          "state_mutability": "view"
+        },
+        {
+          "type": "function",
+          "name": "entities",
+          "inputs": [
+            {
+              "name": "model_selector",
+              "type": "core::felt252"
+            },
+            {
+              "name": "indexes",
+              "type": "core::array::Span::<dojo::model::definition::ModelIndex>"
+            },
+            {
+              "name": "layout",
+              "type": "dojo::meta::layout::Layout"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "core::array::Span::<core::array::Span::<core::felt252>>"
+            }
+          ],
+          "state_mutability": "view"
+        },
+        {
+          "type": "function",
+          "name": "set_entity",
+          "inputs": [
+            {
+              "name": "model_selector",
+              "type": "core::felt252"
+            },
+            {
+              "name": "index",
+              "type": "dojo::model::definition::ModelIndex"
+            },
+            {
+              "name": "values",
+              "type": "core::array::Span::<core::felt252>"
+            },
+            {
+              "name": "layout",
+              "type": "dojo::meta::layout::Layout"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "set_entities",
+          "inputs": [
+            {
+              "name": "model_selector",
+              "type": "core::felt252"
+            },
+            {
+              "name": "indexes",
+              "type": "core::array::Span::<dojo::model::definition::ModelIndex>"
+            },
+            {
+              "name": "values",
+              "type": "core::array::Span::<core::array::Span::<core::felt252>>"
+            },
+            {
+              "name": "layout",
+              "type": "dojo::meta::layout::Layout"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "delete_entity",
+          "inputs": [
+            {
+              "name": "model_selector",
+              "type": "core::felt252"
+            },
+            {
+              "name": "index",
+              "type": "dojo::model::definition::ModelIndex"
+            },
+            {
+              "name": "layout",
+              "type": "dojo::meta::layout::Layout"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "delete_entities",
+          "inputs": [
+            {
+              "name": "model_selector",
+              "type": "core::felt252"
+            },
+            {
+              "name": "indexes",
+              "type": "core::array::Span::<dojo::model::definition::ModelIndex>"
+            },
+            {
+              "name": "layout",
+              "type": "dojo::meta::layout::Layout"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "is_owner",
+          "inputs": [
+            {
+              "name": "resource",
+              "type": "core::felt252"
+            },
+            {
+              "name": "address",
+              "type": "core::starknet::contract_address::ContractAddress"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "core::bool"
+            }
+          ],
+          "state_mutability": "view"
+        },
+        {
+          "type": "function",
+          "name": "grant_owner",
+          "inputs": [
+            {
+              "name": "resource",
+              "type": "core::felt252"
+            },
+            {
+              "name": "address",
+              "type": "core::starknet::contract_address::ContractAddress"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "revoke_owner",
+          "inputs": [
+            {
+              "name": "resource",
+              "type": "core::felt252"
+            },
+            {
+              "name": "address",
+              "type": "core::starknet::contract_address::ContractAddress"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "owners_count",
+          "inputs": [
+            {
+              "name": "resource",
+              "type": "core::felt252"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "core::integer::u64"
+            }
+          ],
+          "state_mutability": "view"
+        },
+        {
+          "type": "function",
+          "name": "is_writer",
+          "inputs": [
+            {
+              "name": "resource",
+              "type": "core::felt252"
+            },
+            {
+              "name": "contract",
+              "type": "core::starknet::contract_address::ContractAddress"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "core::bool"
+            }
+          ],
+          "state_mutability": "view"
+        },
+        {
+          "type": "function",
+          "name": "grant_writer",
+          "inputs": [
+            {
+              "name": "resource",
+              "type": "core::felt252"
+            },
+            {
+              "name": "contract",
+              "type": "core::starknet::contract_address::ContractAddress"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "revoke_writer",
+          "inputs": [
+            {
+              "name": "resource",
+              "type": "core::felt252"
+            },
+            {
+              "name": "contract",
+              "type": "core::starknet::contract_address::ContractAddress"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "dojo::world::iworld::IWorldDispatcher",
+      "members": [
+        {
+          "name": "contract_address",
+          "type": "core::starknet::contract_address::ContractAddress"
+        }
+      ]
+    },
+    {
+      "type": "enum",
+      "name": "dojo::world::resource::Resource",
+      "variants": [
+        {
+          "name": "Model",
+          "type": "(core::starknet::contract_address::ContractAddress, core::felt252)"
+        },
+        {
+          "name": "Event",
+          "type": "(core::starknet::contract_address::ContractAddress, core::felt252)"
+        },
+        {
+          "name": "Contract",
+          "type": "(core::starknet::contract_address::ContractAddress, core::felt252)"
+        },
+        {
+          "name": "Namespace",
+          "type": "core::byte_array::ByteArray"
+        },
+        {
+          "name": "World",
+          "type": "()"
+        },
+        {
+          "name": "Unregistered",
+          "type": "()"
+        },
+        {
+          "name": "Library",
+          "type": "(core::starknet::class_hash::ClassHash, core::felt252)"
+        },
+        {
+          "name": "ExternalContract",
+          "type": "(core::starknet::contract_address::ContractAddress, core::felt252)"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "dojo::world::world_contract::world::ContractInitialized",
+      "kind": "struct",
+      "members": [
+        {
+          "name": "selector",
+          "type": "core::felt252",
+          "kind": "key"
+        },
+        {
+          "name": "init_calldata",
+          "type": "core::array::Span::<core::felt252>",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "dojo::world::world_contract::world::ContractRegistered",
+      "kind": "struct",
+      "members": [
+        {
+          "name": "name",
+          "type": "core::byte_array::ByteArray",
+          "kind": "key"
+        },
+        {
+          "name": "namespace",
+          "type": "core::byte_array::ByteArray",
+          "kind": "key"
+        },
+        {
+          "name": "address",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "kind": "data"
+        },
+        {
+          "name": "class_hash",
+          "type": "core::starknet::class_hash::ClassHash",
+          "kind": "data"
+        },
+        {
+          "name": "salt",
+          "type": "core::felt252",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "dojo::world::world_contract::world::ContractUpgraded",
+      "kind": "struct",
+      "members": [
+        {
+          "name": "selector",
+          "type": "core::felt252",
+          "kind": "key"
+        },
+        {
+          "name": "class_hash",
+          "type": "core::starknet::class_hash::ClassHash",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "dojo::world::world_contract::world::Event",
+      "kind": "enum",
+      "variants": [
+        {
+          "name": "WorldSpawned",
+          "type": "dojo::world::world_contract::world::WorldSpawned",
+          "kind": "nested"
+        },
+        {
+          "name": "WorldUpgraded",
+          "type": "dojo::world::world_contract::world::WorldUpgraded",
+          "kind": "nested"
+        },
+        {
+          "name": "NamespaceRegistered",
+          "type": "dojo::world::world_contract::world::NamespaceRegistered",
+          "kind": "nested"
+        },
+        {
+          "name": "ModelRegistered",
+          "type": "dojo::world::world_contract::world::ModelRegistered",
+          "kind": "nested"
+        },
+        {
+          "name": "EventRegistered",
+          "type": "dojo::world::world_contract::world::EventRegistered",
+          "kind": "nested"
+        },
+        {
+          "name": "ContractRegistered",
+          "type": "dojo::world::world_contract::world::ContractRegistered",
+          "kind": "nested"
+        },
+        {
+          "name": "ExternalContractRegistered",
+          "type": "dojo::world::world_contract::world::ExternalContractRegistered",
+          "kind": "nested"
+        },
+        {
+          "name": "ExternalContractUpgraded",
+          "type": "dojo::world::world_contract::world::ExternalContractUpgraded",
+          "kind": "nested"
+        },
+        {
+          "name": "ModelUpgraded",
+          "type": "dojo::world::world_contract::world::ModelUpgraded",
+          "kind": "nested"
+        },
+        {
+          "name": "EventUpgraded",
+          "type": "dojo::world::world_contract::world::EventUpgraded",
+          "kind": "nested"
+        },
+        {
+          "name": "ContractUpgraded",
+          "type": "dojo::world::world_contract::world::ContractUpgraded",
+          "kind": "nested"
+        },
+        {
+          "name": "ContractInitialized",
+          "type": "dojo::world::world_contract::world::ContractInitialized",
+          "kind": "nested"
+        },
+        {
+          "name": "LibraryRegistered",
+          "type": "dojo::world::world_contract::world::LibraryRegistered",
+          "kind": "nested"
+        },
+        {
+          "name": "EventEmitted",
+          "type": "dojo::world::world_contract::world::EventEmitted",
+          "kind": "nested"
+        },
+        {
+          "name": "MetadataUpdate",
+          "type": "dojo::world::world_contract::world::MetadataUpdate",
+          "kind": "nested"
+        },
+        {
+          "name": "StoreSetRecord",
+          "type": "dojo::world::world_contract::world::StoreSetRecord",
+          "kind": "nested"
+        },
+        {
+          "name": "StoreUpdateRecord",
+          "type": "dojo::world::world_contract::world::StoreUpdateRecord",
+          "kind": "nested"
+        },
+        {
+          "name": "StoreUpdateMember",
+          "type": "dojo::world::world_contract::world::StoreUpdateMember",
+          "kind": "nested"
+        },
+        {
+          "name": "StoreDelRecord",
+          "type": "dojo::world::world_contract::world::StoreDelRecord",
+          "kind": "nested"
+        },
+        {
+          "name": "WriterUpdated",
+          "type": "dojo::world::world_contract::world::WriterUpdated",
+          "kind": "nested"
+        },
+        {
+          "name": "OwnerUpdated",
+          "type": "dojo::world::world_contract::world::OwnerUpdated",
+          "kind": "nested"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "dojo::world::world_contract::world::EventEmitted",
+      "kind": "struct",
+      "members": [
+        {
+          "name": "selector",
+          "type": "core::felt252",
+          "kind": "key"
+        },
+        {
+          "name": "system_address",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "kind": "key"
+        },
+        {
+          "name": "keys",
+          "type": "core::array::Span::<core::felt252>",
+          "kind": "data"
+        },
+        {
+          "name": "values",
+          "type": "core::array::Span::<core::felt252>",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "dojo::world::world_contract::world::EventRegistered",
+      "kind": "struct",
+      "members": [
+        {
+          "name": "name",
+          "type": "core::byte_array::ByteArray",
+          "kind": "key"
+        },
+        {
+          "name": "namespace",
+          "type": "core::byte_array::ByteArray",
+          "kind": "key"
+        },
+        {
+          "name": "class_hash",
+          "type": "core::starknet::class_hash::ClassHash",
+          "kind": "data"
+        },
+        {
+          "name": "address",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "dojo::world::world_contract::world::EventUpgraded",
+      "kind": "struct",
+      "members": [
+        {
+          "name": "selector",
+          "type": "core::felt252",
+          "kind": "key"
+        },
+        {
+          "name": "class_hash",
+          "type": "core::starknet::class_hash::ClassHash",
+          "kind": "data"
+        },
+        {
+          "name": "address",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "kind": "data"
+        },
+        {
+          "name": "prev_address",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "dojo::world::world_contract::world::ExternalContractRegistered",
+      "kind": "struct",
+      "members": [
+        {
+          "name": "namespace",
+          "type": "core::byte_array::ByteArray",
+          "kind": "key"
+        },
+        {
+          "name": "contract_name",
+          "type": "core::byte_array::ByteArray",
+          "kind": "key"
+        },
+        {
+          "name": "instance_name",
+          "type": "core::byte_array::ByteArray",
+          "kind": "key"
+        },
+        {
+          "name": "contract_selector",
+          "type": "core::felt252",
+          "kind": "key"
+        },
+        {
+          "name": "class_hash",
+          "type": "core::starknet::class_hash::ClassHash",
+          "kind": "data"
+        },
+        {
+          "name": "contract_address",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "kind": "data"
+        },
+        {
+          "name": "block_number",
+          "type": "core::integer::u64",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "dojo::world::world_contract::world::ExternalContractUpgraded",
+      "kind": "struct",
+      "members": [
+        {
+          "name": "namespace",
+          "type": "core::byte_array::ByteArray",
+          "kind": "key"
+        },
+        {
+          "name": "instance_name",
+          "type": "core::byte_array::ByteArray",
+          "kind": "key"
+        },
+        {
+          "name": "contract_selector",
+          "type": "core::felt252",
+          "kind": "key"
+        },
+        {
+          "name": "class_hash",
+          "type": "core::starknet::class_hash::ClassHash",
+          "kind": "data"
+        },
+        {
+          "name": "contract_address",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "kind": "data"
+        },
+        {
+          "name": "block_number",
+          "type": "core::integer::u64",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "dojo::world::world_contract::world::LibraryRegistered",
+      "kind": "struct",
+      "members": [
+        {
+          "name": "name",
+          "type": "core::byte_array::ByteArray",
+          "kind": "key"
+        },
+        {
+          "name": "namespace",
+          "type": "core::byte_array::ByteArray",
+          "kind": "key"
+        },
+        {
+          "name": "class_hash",
+          "type": "core::starknet::class_hash::ClassHash",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "dojo::world::world_contract::world::MetadataUpdate",
+      "kind": "struct",
+      "members": [
+        {
+          "name": "resource",
+          "type": "core::felt252",
+          "kind": "key"
+        },
+        {
+          "name": "uri",
+          "type": "core::byte_array::ByteArray",
+          "kind": "data"
+        },
+        {
+          "name": "hash",
+          "type": "core::felt252",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "dojo::world::world_contract::world::ModelRegistered",
+      "kind": "struct",
+      "members": [
+        {
+          "name": "name",
+          "type": "core::byte_array::ByteArray",
+          "kind": "key"
+        },
+        {
+          "name": "namespace",
+          "type": "core::byte_array::ByteArray",
+          "kind": "key"
+        },
+        {
+          "name": "class_hash",
+          "type": "core::starknet::class_hash::ClassHash",
+          "kind": "data"
+        },
+        {
+          "name": "address",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "dojo::world::world_contract::world::ModelUpgraded",
+      "kind": "struct",
+      "members": [
+        {
+          "name": "selector",
+          "type": "core::felt252",
+          "kind": "key"
+        },
+        {
+          "name": "class_hash",
+          "type": "core::starknet::class_hash::ClassHash",
+          "kind": "data"
+        },
+        {
+          "name": "address",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "kind": "data"
+        },
+        {
+          "name": "prev_address",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "dojo::world::world_contract::world::NamespaceRegistered",
+      "kind": "struct",
+      "members": [
+        {
+          "name": "namespace",
+          "type": "core::byte_array::ByteArray",
+          "kind": "key"
+        },
+        {
+          "name": "hash",
+          "type": "core::felt252",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "dojo::world::world_contract::world::OwnerUpdated",
+      "kind": "struct",
+      "members": [
+        {
+          "name": "resource",
+          "type": "core::felt252",
+          "kind": "key"
+        },
+        {
+          "name": "contract",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "kind": "key"
+        },
+        {
+          "name": "value",
+          "type": "core::bool",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "dojo::world::world_contract::world::StoreDelRecord",
+      "kind": "struct",
+      "members": [
+        {
+          "name": "selector",
+          "type": "core::felt252",
+          "kind": "key"
+        },
+        {
+          "name": "entity_id",
+          "type": "core::felt252",
+          "kind": "key"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "dojo::world::world_contract::world::StoreSetRecord",
+      "kind": "struct",
+      "members": [
+        {
+          "name": "selector",
+          "type": "core::felt252",
+          "kind": "key"
+        },
+        {
+          "name": "entity_id",
+          "type": "core::felt252",
+          "kind": "key"
+        },
+        {
+          "name": "keys",
+          "type": "core::array::Span::<core::felt252>",
+          "kind": "data"
+        },
+        {
+          "name": "values",
+          "type": "core::array::Span::<core::felt252>",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "dojo::world::world_contract::world::StoreUpdateMember",
+      "kind": "struct",
+      "members": [
+        {
+          "name": "selector",
+          "type": "core::felt252",
+          "kind": "key"
+        },
+        {
+          "name": "entity_id",
+          "type": "core::felt252",
+          "kind": "key"
+        },
+        {
+          "name": "member_selector",
+          "type": "core::felt252",
+          "kind": "key"
+        },
+        {
+          "name": "values",
+          "type": "core::array::Span::<core::felt252>",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "dojo::world::world_contract::world::StoreUpdateRecord",
+      "kind": "struct",
+      "members": [
+        {
+          "name": "selector",
+          "type": "core::felt252",
+          "kind": "key"
+        },
+        {
+          "name": "entity_id",
+          "type": "core::felt252",
+          "kind": "key"
+        },
+        {
+          "name": "values",
+          "type": "core::array::Span::<core::felt252>",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "dojo::world::world_contract::world::WorldSpawned",
+      "kind": "struct",
+      "members": [
+        {
+          "name": "creator",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "kind": "data"
+        },
+        {
+          "name": "class_hash",
+          "type": "core::starknet::class_hash::ClassHash",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "dojo::world::world_contract::world::WorldUpgraded",
+      "kind": "struct",
+      "members": [
+        {
+          "name": "class_hash",
+          "type": "core::starknet::class_hash::ClassHash",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "dojo::world::world_contract::world::WriterUpdated",
+      "kind": "struct",
+      "members": [
+        {
+          "name": "resource",
+          "type": "core::felt252",
+          "kind": "key"
+        },
+        {
+          "name": "contract",
+          "type": "core::starknet::contract_address::ContractAddress",
+          "kind": "key"
+        },
+        {
+          "name": "value",
+          "type": "core::bool",
+          "kind": "data"
+        }
+      ]
+    },
+    {
+      "type": "function",
+      "name": "dojo_init",
+      "inputs": [],
+      "outputs": [],
+      "state_mutability": "view"
+    },
+    {
+      "type": "function",
+      "name": "ensure_abi",
+      "inputs": [
+        {
+          "name": "event",
+          "type": "zapfc_contracts::systems::game_actions::TurnResolved"
+        }
+      ],
+      "outputs": [],
+      "state_mutability": "view"
+    },
+    {
+      "type": "function",
+      "name": "ensure_unique",
+      "inputs": [],
+      "outputs": [],
+      "state_mutability": "view"
+    },
+    {
+      "type": "function",
+      "name": "ensure_values",
+      "inputs": [
+        {
+          "name": "value",
+          "type": "zapfc_contracts::systems::game_actions::TurnResolvedValue"
+        }
+      ],
+      "outputs": [],
+      "state_mutability": "view"
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::ActiveGameSession",
+      "members": [
+        {
+          "name": "player",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "session_id",
+          "type": "core::integer::u64"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::ActiveGameSessionValue",
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::DailyMission",
+      "members": [
+        {
+          "name": "wallet",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "mission_slot",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "day",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "mission_type",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "progress",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "target",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "reward",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "claimed",
+          "type": "core::bool"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::DailyMissionValue",
+      "members": [
+        {
+          "name": "day",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "mission_type",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "progress",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "target",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "reward",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "claimed",
+          "type": "core::bool"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::FormationConfig",
+      "members": [
+        {
+          "name": "wallet",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "formation_id",
+          "type": "core::felt252"
+        },
+        {
+          "name": "starters",
+          "type": "zapfc_contracts::models::StarterSlots"
+        },
+        {
+          "name": "team_stats",
+          "type": "zapfc_contracts::models::StatBlock"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::FormationConfigValue",
+      "members": [
+        {
+          "name": "formation_id",
+          "type": "core::felt252"
+        },
+        {
+          "name": "starters",
+          "type": "zapfc_contracts::models::StarterSlots"
+        },
+        {
+          "name": "team_stats",
+          "type": "zapfc_contracts::models::StatBlock"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::GameSession",
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "player",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "cpu_power",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "state",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "stats_packed",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "vrf_request_id",
+          "type": "core::integer::u64"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::GameSessionValue",
+      "members": [
+        {
+          "name": "player",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "cpu_power",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "state",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "stats_packed",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "vrf_request_id",
+          "type": "core::integer::u64"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::GlobalCounter",
+      "members": [
+        {
+          "name": "counter_id",
+          "type": "core::felt252"
+        },
+        {
+          "name": "value",
+          "type": "core::integer::u64"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::GlobalCounterValue",
+      "members": [
+        {
+          "name": "value",
+          "type": "core::integer::u64"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::GlobalLeaderboard",
+      "members": [
+        {
+          "name": "rank",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "wallet",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "club_name",
+          "type": "core::felt252"
+        },
+        {
+          "name": "rep",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "wins",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "best_streak",
+          "type": "core::integer::u32"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::GlobalLeaderboardValue",
+      "members": [
+        {
+          "name": "wallet",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "club_name",
+          "type": "core::felt252"
+        },
+        {
+          "name": "rep",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "wins",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "best_streak",
+          "type": "core::integer::u32"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::MarketListing",
+      "members": [
+        {
+          "name": "listing_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "card_id",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "seller",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "price",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "active",
+          "type": "core::bool"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::MarketListingValue",
+      "members": [
+        {
+          "name": "card_id",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "seller",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "price",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "active",
+          "type": "core::bool"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::PlayerRegistry",
+      "members": [
+        {
+          "name": "wallet",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "club_name",
+          "type": "core::felt252"
+        },
+        {
+          "name": "registered",
+          "type": "core::bool"
+        },
+        {
+          "name": "rep",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "wins",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "losses",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "draws",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "streak",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "best_streak",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "coins",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "total_goals",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "clean_sheets",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "total_matches",
+          "type": "core::integer::u32"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::PlayerRegistryValue",
+      "members": [
+        {
+          "name": "club_name",
+          "type": "core::felt252"
+        },
+        {
+          "name": "registered",
+          "type": "core::bool"
+        },
+        {
+          "name": "rep",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "wins",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "losses",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "draws",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "streak",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "best_streak",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "coins",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "total_goals",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "clean_sheets",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "total_matches",
+          "type": "core::integer::u32"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::PvpSession",
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "home",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "away",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "lobby_status",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "state",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "turn_stage",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "turn_deadline",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "created_at",
+          "type": "core::integer::u64"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::PvpSessionValue",
+      "members": [
+        {
+          "name": "home",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "away",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "lobby_status",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "state",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "turn_stage",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "turn_deadline",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "created_at",
+          "type": "core::integer::u64"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::PvpTurnCommit",
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "turn_number",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "player",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "committed",
+          "type": "core::bool"
+        },
+        {
+          "name": "commit_hash",
+          "type": "core::felt252"
+        },
+        {
+          "name": "submitted_at",
+          "type": "core::integer::u64"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::PvpTurnCommitValue",
+      "members": [
+        {
+          "name": "committed",
+          "type": "core::bool"
+        },
+        {
+          "name": "commit_hash",
+          "type": "core::felt252"
+        },
+        {
+          "name": "submitted_at",
+          "type": "core::integer::u64"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::PvpTurnReveal",
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "turn_number",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "player",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "revealed",
+          "type": "core::bool"
+        },
+        {
+          "name": "action",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "salt",
+          "type": "core::felt252"
+        },
+        {
+          "name": "revealed_at",
+          "type": "core::integer::u64"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::PvpTurnRevealValue",
+      "members": [
+        {
+          "name": "revealed",
+          "type": "core::bool"
+        },
+        {
+          "name": "action",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "salt",
+          "type": "core::felt252"
+        },
+        {
+          "name": "revealed_at",
+          "type": "core::integer::u64"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::SquadNFT",
+      "members": [
+        {
+          "name": "card_id",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "name",
+          "type": "core::felt252"
+        },
+        {
+          "name": "role",
+          "type": "core::felt252"
+        },
+        {
+          "name": "rarity",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "boost",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "number",
+          "type": "core::felt252"
+        },
+        {
+          "name": "cost",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "owner",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "minted",
+          "type": "core::bool"
+        },
+        {
+          "name": "is_listed",
+          "type": "core::bool"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::SquadNFTValue",
+      "members": [
+        {
+          "name": "name",
+          "type": "core::felt252"
+        },
+        {
+          "name": "role",
+          "type": "core::felt252"
+        },
+        {
+          "name": "rarity",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "boost",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "number",
+          "type": "core::felt252"
+        },
+        {
+          "name": "cost",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "owner",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "minted",
+          "type": "core::bool"
+        },
+        {
+          "name": "is_listed",
+          "type": "core::bool"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::StarterSlots",
+      "members": [
+        {
+          "name": "striker_id",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "midfielder_id",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "defender_id",
+          "type": "core::integer::u32"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::StatBlock",
+      "members": [
+        {
+          "name": "atk",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "mid",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "def",
+          "type": "core::integer::u8"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::TournamentBracket",
+      "members": [
+        {
+          "name": "bracket_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "creator",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "stake_pool",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "max_players",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "player_count",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "status",
+          "type": "core::integer::u8"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::TournamentBracketValue",
+      "members": [
+        {
+          "name": "creator",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "stake_pool",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "max_players",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "player_count",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "status",
+          "type": "core::integer::u8"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::TournamentParticipant",
+      "members": [
+        {
+          "name": "bracket_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "player",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "seed",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "wins",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "eliminated",
+          "type": "core::bool"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::TournamentParticipantValue",
+      "members": [
+        {
+          "name": "seed",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "wins",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "eliminated",
+          "type": "core::bool"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::VRFRequest",
+      "members": [
+        {
+          "name": "request_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "session_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "fulfilled",
+          "type": "core::bool"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::models::VRFRequestValue",
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "fulfilled",
+          "type": "core::bool"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::models::m_ActiveGameSession::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::models::m_DailyMission::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::models::m_FormationConfig::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::models::m_GameSession::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::models::m_GlobalCounter::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::models::m_GlobalLeaderboard::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::models::m_MarketListing::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::models::m_PlayerRegistry::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::models::m_PvpSession::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::models::m_PvpTurnCommit::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::models::m_PvpTurnReveal::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::models::m_SquadNFT::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::models::m_TournamentBracket::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::models::m_TournamentParticipant::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::models::m_VRFRequest::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::game_actions::GameFinished",
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "player",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "score_h",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "score_a",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "outcome",
+          "type": "core::integer::u8"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::game_actions::GameFinishedValue",
+      "members": [
+        {
+          "name": "score_h",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "score_a",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "outcome",
+          "type": "core::integer::u8"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::game_actions::GameStarted",
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "player",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "cpu_name",
+          "type": "core::felt252"
+        },
+        {
+          "name": "cpu_power",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "player_stats",
+          "type": "zapfc_contracts::models::StatBlock"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::game_actions::GameStartedValue",
+      "members": [
+        {
+          "name": "cpu_name",
+          "type": "core::felt252"
+        },
+        {
+          "name": "cpu_power",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "player_stats",
+          "type": "zapfc_contracts::models::StatBlock"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::game_actions::HalftimeReached",
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "score_h",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "score_a",
+          "type": "core::integer::u8"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::game_actions::HalftimeReachedValue",
+      "members": [
+        {
+          "name": "score_h",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "score_a",
+          "type": "core::integer::u8"
+        }
+      ]
+    },
+    {
+      "type": "interface",
+      "name": "zapfc_contracts::systems::game_actions::IGameActions",
+      "items": [
+        {
+          "type": "function",
+          "name": "start_game",
+          "inputs": [
+            {
+              "name": "cpu_idx",
+              "type": "core::integer::u8"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "core::integer::u64"
+            }
+          ],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "submit_turn_action",
+          "inputs": [
+            {
+              "name": "session_id",
+              "type": "core::integer::u64"
+            },
+            {
+              "name": "action_idx",
+              "type": "core::integer::u8"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "continue_after_halftime",
+          "inputs": [
+            {
+              "name": "session_id",
+              "type": "core::integer::u64"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "claim_game_reward",
+          "inputs": [
+            {
+              "name": "session_id",
+              "type": "core::integer::u64"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "get_session",
+          "inputs": [
+            {
+              "name": "session_id",
+              "type": "core::integer::u64"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "zapfc_contracts::models::GameSession"
+            }
+          ],
+          "state_mutability": "view"
+        },
+        {
+          "type": "function",
+          "name": "get_active_session",
+          "inputs": [
+            {
+              "name": "player",
+              "type": "core::starknet::contract_address::ContractAddress"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "zapfc_contracts::models::ActiveGameSession"
+            }
+          ],
+          "state_mutability": "view"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::game_actions::ReadMatchupResolved",
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "turn_number",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "situation",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "player_read",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "opponent_read",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "matchup_result",
+          "type": "core::integer::u8"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::game_actions::ReadMatchupResolvedValue",
+      "members": [
+        {
+          "name": "turn_number",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "situation",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "player_read",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "opponent_read",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "matchup_result",
+          "type": "core::integer::u8"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::game_actions::RewardClaimed",
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "player",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "rep_gained",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "rep_lost",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "coins_gained",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "new_rep",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "new_coins",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "new_streak",
+          "type": "core::integer::u32"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::game_actions::RewardClaimedValue",
+      "members": [
+        {
+          "name": "rep_gained",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "rep_lost",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "coins_gained",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "new_rep",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "new_coins",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "new_streak",
+          "type": "core::integer::u32"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::game_actions::TurnResolved",
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "turn_number",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "phase",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "player_action",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "cpu_action",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "vrf_seed",
+          "type": "core::integer::u128"
+        },
+        {
+          "name": "success",
+          "type": "core::bool"
+        },
+        {
+          "name": "score_h",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "score_a",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "next_phase",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "rate_bps",
+          "type": "core::integer::u32"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::game_actions::TurnResolvedValue",
+      "members": [
+        {
+          "name": "turn_number",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "phase",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "player_action",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "cpu_action",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "vrf_seed",
+          "type": "core::integer::u128"
+        },
+        {
+          "name": "success",
+          "type": "core::bool"
+        },
+        {
+          "name": "score_h",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "score_a",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "next_phase",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "rate_bps",
+          "type": "core::integer::u32"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::game_actions::e_GameFinished::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::game_actions::e_GameStarted::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::game_actions::e_HalftimeReached::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::game_actions::e_ReadMatchupResolved::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::game_actions::e_RewardClaimed::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::game_actions::e_TurnResolved::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::game_actions::game_actions::Event",
+      "kind": "enum",
+      "variants": [
+        {
+          "name": "UpgradeableEvent",
+          "type": "dojo::contract::components::upgradeable::upgradeable_cpt::Event",
+          "kind": "nested"
+        },
+        {
+          "name": "WorldProviderEvent",
+          "type": "dojo::contract::components::world_provider::world_provider_cpt::Event",
+          "kind": "nested"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::market_actions::CardListed",
+      "members": [
+        {
+          "name": "listing_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "card_id",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "seller",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "price",
+          "type": "core::integer::u32"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::market_actions::CardListedValue",
+      "members": [
+        {
+          "name": "card_id",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "seller",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "price",
+          "type": "core::integer::u32"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::market_actions::CardPurchasedFromShop",
+      "members": [
+        {
+          "name": "buyer",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "card_id",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "price",
+          "type": "core::integer::u32"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::market_actions::CardPurchasedFromShopValue",
+      "members": [
+        {
+          "name": "card_id",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "price",
+          "type": "core::integer::u32"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::market_actions::CardSold",
+      "members": [
+        {
+          "name": "listing_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "card_id",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "seller",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "buyer",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "price",
+          "type": "core::integer::u32"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::market_actions::CardSoldToShop",
+      "members": [
+        {
+          "name": "seller",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "card_id",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "refund",
+          "type": "core::integer::u32"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::market_actions::CardSoldToShopValue",
+      "members": [
+        {
+          "name": "card_id",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "refund",
+          "type": "core::integer::u32"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::market_actions::CardSoldValue",
+      "members": [
+        {
+          "name": "card_id",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "seller",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "buyer",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "price",
+          "type": "core::integer::u32"
+        }
+      ]
+    },
+    {
+      "type": "interface",
+      "name": "zapfc_contracts::systems::market_actions::IMarketActions",
+      "items": [
+        {
+          "type": "function",
+          "name": "list_card",
+          "inputs": [
+            {
+              "name": "card_id",
+              "type": "core::integer::u32"
+            },
+            {
+              "name": "price",
+              "type": "core::integer::u32"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "buy_card",
+          "inputs": [
+            {
+              "name": "listing_id",
+              "type": "core::integer::u64"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "cancel_listing",
+          "inputs": [
+            {
+              "name": "listing_id",
+              "type": "core::integer::u64"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "purchase_card_from_shop",
+          "inputs": [
+            {
+              "name": "card_id",
+              "type": "core::integer::u32"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "sell_card_to_shop",
+          "inputs": [
+            {
+              "name": "card_id",
+              "type": "core::integer::u32"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::market_actions::ListingCancelled",
+      "members": [
+        {
+          "name": "listing_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "card_id",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "seller",
+          "type": "core::starknet::contract_address::ContractAddress"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::market_actions::ListingCancelledValue",
+      "members": [
+        {
+          "name": "card_id",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "seller",
+          "type": "core::starknet::contract_address::ContractAddress"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::market_actions::e_CardListed::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::market_actions::e_CardPurchasedFromShop::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::market_actions::e_CardSold::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::market_actions::e_CardSoldToShop::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::market_actions::e_ListingCancelled::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::market_actions::market_actions::Event",
+      "kind": "enum",
+      "variants": [
+        {
+          "name": "UpgradeableEvent",
+          "type": "dojo::contract::components::upgradeable::upgradeable_cpt::Event",
+          "kind": "nested"
+        },
+        {
+          "name": "WorldProviderEvent",
+          "type": "dojo::contract::components::world_provider::world_provider_cpt::Event",
+          "kind": "nested"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::player_actions::CardMinted",
+      "members": [
+        {
+          "name": "card_id",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "receiver",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "role",
+          "type": "core::felt252"
+        },
+        {
+          "name": "rarity",
+          "type": "core::integer::u8"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::player_actions::CardMintedValue",
+      "members": [
+        {
+          "name": "receiver",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "role",
+          "type": "core::felt252"
+        },
+        {
+          "name": "rarity",
+          "type": "core::integer::u8"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::player_actions::FormationChanged",
+      "members": [
+        {
+          "name": "wallet",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "formation_id",
+          "type": "core::felt252"
+        },
+        {
+          "name": "team_stats",
+          "type": "zapfc_contracts::models::StatBlock"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::player_actions::FormationChangedValue",
+      "members": [
+        {
+          "name": "formation_id",
+          "type": "core::felt252"
+        },
+        {
+          "name": "team_stats",
+          "type": "zapfc_contracts::models::StatBlock"
+        }
+      ]
+    },
+    {
+      "type": "interface",
+      "name": "zapfc_contracts::systems::player_actions::IPlayerActions",
+      "items": [
+        {
+          "type": "function",
+          "name": "register_player",
+          "inputs": [
+            {
+              "name": "club_name",
+              "type": "core::felt252"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "set_formation",
+          "inputs": [
+            {
+              "name": "formation_id",
+              "type": "core::felt252"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "equip_starter",
+          "inputs": [
+            {
+              "name": "card_id",
+              "type": "core::integer::u32"
+            },
+            {
+              "name": "role",
+              "type": "core::felt252"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "unequip_starter",
+          "inputs": [
+            {
+              "name": "role",
+              "type": "core::felt252"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "rename_club",
+          "inputs": [
+            {
+              "name": "new_name",
+              "type": "core::felt252"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "get_player",
+          "inputs": [
+            {
+              "name": "wallet",
+              "type": "core::starknet::contract_address::ContractAddress"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "zapfc_contracts::models::PlayerRegistry"
+            }
+          ],
+          "state_mutability": "view"
+        },
+        {
+          "type": "function",
+          "name": "get_formation",
+          "inputs": [
+            {
+              "name": "wallet",
+              "type": "core::starknet::contract_address::ContractAddress"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "zapfc_contracts::models::FormationConfig"
+            }
+          ],
+          "state_mutability": "view"
+        },
+        {
+          "type": "function",
+          "name": "mint_card_to",
+          "inputs": [
+            {
+              "name": "receiver",
+              "type": "core::starknet::contract_address::ContractAddress"
+            },
+            {
+              "name": "card_id",
+              "type": "core::integer::u32"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "claim_daily_mission",
+          "inputs": [
+            {
+              "name": "mission_slot",
+              "type": "core::integer::u8"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::player_actions::MissionClaimed",
+      "members": [
+        {
+          "name": "wallet",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "mission_slot",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "mission_type",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "reward",
+          "type": "core::integer::u32"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::player_actions::MissionClaimedValue",
+      "members": [
+        {
+          "name": "mission_slot",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "mission_type",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "reward",
+          "type": "core::integer::u32"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::player_actions::PlayerRegistered",
+      "members": [
+        {
+          "name": "wallet",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "club_name",
+          "type": "core::felt252"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::player_actions::PlayerRegisteredValue",
+      "members": [
+        {
+          "name": "club_name",
+          "type": "core::felt252"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::player_actions::StarterEquipped",
+      "members": [
+        {
+          "name": "wallet",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "card_id",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "role",
+          "type": "core::felt252"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::player_actions::StarterEquippedValue",
+      "members": [
+        {
+          "name": "card_id",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "role",
+          "type": "core::felt252"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::player_actions::e_CardMinted::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::player_actions::e_FormationChanged::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::player_actions::e_MissionClaimed::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::player_actions::e_PlayerRegistered::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::player_actions::e_StarterEquipped::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::player_actions::player_actions::Event",
+      "kind": "enum",
+      "variants": [
+        {
+          "name": "UpgradeableEvent",
+          "type": "dojo::contract::components::upgradeable::upgradeable_cpt::Event",
+          "kind": "nested"
+        },
+        {
+          "name": "WorldProviderEvent",
+          "type": "dojo::contract::components::world_provider::world_provider_cpt::Event",
+          "kind": "nested"
+        }
+      ]
+    },
+    {
+      "type": "interface",
+      "name": "zapfc_contracts::systems::pvp_actions::IPvpActions",
+      "items": [
+        {
+          "type": "function",
+          "name": "create_room",
+          "inputs": [],
+          "outputs": [
+            {
+              "type": "core::integer::u64"
+            }
+          ],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "join_room",
+          "inputs": [
+            {
+              "name": "session_id",
+              "type": "core::integer::u64"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "cancel_room",
+          "inputs": [
+            {
+              "name": "session_id",
+              "type": "core::integer::u64"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "commit_turn",
+          "inputs": [
+            {
+              "name": "session_id",
+              "type": "core::integer::u64"
+            },
+            {
+              "name": "commit_hash",
+              "type": "core::felt252"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "reveal_turn",
+          "inputs": [
+            {
+              "name": "session_id",
+              "type": "core::integer::u64"
+            },
+            {
+              "name": "action",
+              "type": "core::integer::u8"
+            },
+            {
+              "name": "salt",
+              "type": "core::felt252"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "continue_after_halftime",
+          "inputs": [
+            {
+              "name": "session_id",
+              "type": "core::integer::u64"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "claim_timeout",
+          "inputs": [
+            {
+              "name": "session_id",
+              "type": "core::integer::u64"
+            }
+          ],
+          "outputs": [],
+          "state_mutability": "external"
+        },
+        {
+          "type": "function",
+          "name": "get_session",
+          "inputs": [
+            {
+              "name": "session_id",
+              "type": "core::integer::u64"
+            }
+          ],
+          "outputs": [
+            {
+              "type": "zapfc_contracts::models::PvpSession"
+            }
+          ],
+          "state_mutability": "view"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::pvp_actions::PvpHalftimeReached",
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "score_h",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "score_a",
+          "type": "core::integer::u8"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::pvp_actions::PvpHalftimeReachedValue",
+      "members": [
+        {
+          "name": "score_h",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "score_a",
+          "type": "core::integer::u8"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::pvp_actions::PvpMatchFinished",
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "home",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "away",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "score_h",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "score_a",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "outcome",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "forfeited",
+          "type": "core::bool"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::pvp_actions::PvpMatchFinishedValue",
+      "members": [
+        {
+          "name": "away",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "score_h",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "score_a",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "outcome",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "forfeited",
+          "type": "core::bool"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::pvp_actions::PvpMatchStarted",
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "home",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "away",
+          "type": "core::starknet::contract_address::ContractAddress"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::pvp_actions::PvpMatchStartedValue",
+      "members": [
+        {
+          "name": "away",
+          "type": "core::starknet::contract_address::ContractAddress"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::pvp_actions::PvpReadMatchupResolved",
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "turn_number",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "situation",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "home_read",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "away_read",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "matchup_result",
+          "type": "core::integer::u8"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::pvp_actions::PvpReadMatchupResolvedValue",
+      "members": [
+        {
+          "name": "turn_number",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "situation",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "home_read",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "away_read",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "matchup_result",
+          "type": "core::integer::u8"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::pvp_actions::PvpRewardClaimed",
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "player",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "rep_gained",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "rep_lost",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "coins_gained",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "new_rep",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "new_coins",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "new_streak",
+          "type": "core::integer::u32"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::pvp_actions::PvpRewardClaimedValue",
+      "members": [
+        {
+          "name": "rep_gained",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "rep_lost",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "coins_gained",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "new_rep",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "new_coins",
+          "type": "core::integer::u32"
+        },
+        {
+          "name": "new_streak",
+          "type": "core::integer::u32"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::pvp_actions::PvpRoomCancelled",
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "cancelled_at",
+          "type": "core::integer::u64"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::pvp_actions::PvpRoomCancelledValue",
+      "members": [
+        {
+          "name": "cancelled_at",
+          "type": "core::integer::u64"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::pvp_actions::PvpRoomCreated",
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "home",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "created_at",
+          "type": "core::integer::u64"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::pvp_actions::PvpRoomCreatedValue",
+      "members": [
+        {
+          "name": "home",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "created_at",
+          "type": "core::integer::u64"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::pvp_actions::PvpTurnCommitted",
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "player",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "turn_number",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "reveal_deadline",
+          "type": "core::integer::u64"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::pvp_actions::PvpTurnCommittedValue",
+      "members": [
+        {
+          "name": "turn_number",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "reveal_deadline",
+          "type": "core::integer::u64"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::pvp_actions::PvpTurnResolved",
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "turn_number",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "phase",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "home_action",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "away_action",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "success",
+          "type": "core::bool"
+        },
+        {
+          "name": "score_h",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "score_a",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "next_phase",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "rate_bps",
+          "type": "core::integer::u32"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::pvp_actions::PvpTurnResolvedValue",
+      "members": [
+        {
+          "name": "turn_number",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "phase",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "home_action",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "away_action",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "success",
+          "type": "core::bool"
+        },
+        {
+          "name": "score_h",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "score_a",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "next_phase",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "rate_bps",
+          "type": "core::integer::u32"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::pvp_actions::PvpTurnRevealed",
+      "members": [
+        {
+          "name": "session_id",
+          "type": "core::integer::u64"
+        },
+        {
+          "name": "player",
+          "type": "core::starknet::contract_address::ContractAddress"
+        },
+        {
+          "name": "turn_number",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "action",
+          "type": "core::integer::u8"
+        }
+      ]
+    },
+    {
+      "type": "struct",
+      "name": "zapfc_contracts::systems::pvp_actions::PvpTurnRevealedValue",
+      "members": [
+        {
+          "name": "turn_number",
+          "type": "core::integer::u8"
+        },
+        {
+          "name": "action",
+          "type": "core::integer::u8"
+        }
+      ]
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::pvp_actions::e_PvpHalftimeReached::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::pvp_actions::e_PvpMatchFinished::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::pvp_actions::e_PvpMatchStarted::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::pvp_actions::e_PvpReadMatchupResolved::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::pvp_actions::e_PvpRewardClaimed::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::pvp_actions::e_PvpRoomCancelled::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::pvp_actions::e_PvpRoomCreated::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::pvp_actions::e_PvpTurnCommitted::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::pvp_actions::e_PvpTurnResolved::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::pvp_actions::e_PvpTurnRevealed::Event",
+      "kind": "enum",
+      "variants": []
+    },
+    {
+      "type": "event",
+      "name": "zapfc_contracts::systems::pvp_actions::pvp_actions::Event",
+      "kind": "enum",
+      "variants": [
+        {
+          "name": "UpgradeableEvent",
+          "type": "dojo::contract::components::upgradeable::upgradeable_cpt::Event",
+          "kind": "nested"
+        },
+        {
+          "name": "WorldProviderEvent",
+          "type": "dojo::contract::components::world_provider::world_provider_cpt::Event",
+          "kind": "nested"
+        }
+      ]
+    }
+  ]
+}
