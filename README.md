@@ -2,7 +2,7 @@
 
 **Play different.** Football mind-games in the Starknet League.
 
-ZAP is a turn-based football mind-game rendered live in a real 3D stadium. Every turn you and your rival each pick a **read** — commit yours before he does, watch both flip at the reveal, and swing the momentum. Read him right and you march the ball from midfield to the box; read him wrong and you're chasing shadows. Eight community-made clubs, seven matchdays, one season. Play free, no wallet needed.
+ZAP is a turn-based strategy football mgame built in a real 3D world. Every turn you and your rival each pick a **read** — commit yours before he does, watch both flip at the reveal, and swing the momentum. Read him right and you march the ball from midfield to the box; read him wrong and you're chasing shadows. Eight community-made clubs, seven matchdays, one season. Play free, no wallet needed.
 
 - **Live 3D engine** — Babylon.js stadium (high/low tier models), 22 players with kits, numbers and natural skin tones, broadcast camera, crowd audio.
 - **The read duel** — you and the opponent pick reads simultaneously; the result is resolved by a deterministic, seeded rules engine, then played out on the pitch.
