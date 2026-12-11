@@ -4,12 +4,14 @@ import type { Actor } from './actors';
 import type { Beat, Ease } from '../director/director';
 
 const ease = (e: Ease | undefined, t: number) => { t = Math.max(0, Math.min(1, t)); return e === 'in' ? t * t : e === 'out' ? 1 - (1 - t) * (1 - t) : t * t * (3 - 2 * t); };
+/** Keeper movement tuning: metres per second above which a sideways move becomes a dive; +1 or -1 to flip which way is left. */
+const GK_DIVE_SPEED = 6, GK_SIDE_SIGN = 1;
 export interface Hooks { punch(a: number): void; wipe(): void; hitstop(s: number): void; shot(name: string): void }
 
 /** Plays a Beat (pure data) on the actors and the ball. Nothing here decides an outcome. */
 export class BeatPlayer {
   t = 0; private fxDone = new Set<number>(); private shotIdx = -1; private kicked = false; private hold = 0; private lastPos = new Map<string, Vector3>();
-  private moving = new Map<string, boolean>(); private clipLock = new Map<string, number>();
+  private moving = new Map<string, string>(); private clipLock = new Map<string, number>();
   constructor(private actors: Record<string, Actor>, private ball: Mesh, private beat: Beat, private hooks: Hooks, private sitActors: Record<string, { at: number[] }>) {}
 
   /** Kick clip for the carrier, from the attacking read that opens the beat key. */
@@ -17,7 +19,17 @@ export class BeatPlayer {
     const read = this.beat.key.split('_')[0];
     return read === 'LONG' ? 'kickup' : read === 'FINISH' ? 'volley' : 'pass';
   }
-  private idleClip(a: Actor): string { return a.name === 'K' || a.name === 'hK' ? 'gk_idle' : 'idle'; }
+  private isKeeper(a: Actor): boolean { return a.name === 'K' || a.name === 'hK'; }
+  private idleClip(a: Actor): string { return this.isKeeper(a) ? 'gk_idle' : 'idle'; }
+  /** Keeper clip from his velocity in his own frame: he keeps facing the play, slides sideways with strafe, dives when the move is fast, and only jogs when he goes forward or back.
+   *  If left and right look swapped in a match, flip GK_SIDE_SIGN. */
+  private keeperClip(a: Actor, dx: number, dz: number, sp: number): { clip: string; once: boolean } {
+    const q = a.node.rotationQuaternion ?? Quaternion.Identity(), f = new Vector3(0, 0, 1); f.rotateByQuaternionToRef(q, f);
+    const fwd = (dx * f.x + dz * f.z) / (sp || 1), side = GK_SIDE_SIGN * ((dx * f.z - dz * f.x) / (sp || 1)); // side > 0: his right
+    if (Math.abs(side) < 0.55) return { clip: 'jog', once: false };
+    if (sp > GK_DIVE_SPEED) return { clip: side > 0 ? 'gk_dive_r' : 'gk_dive_l', once: true };
+    void fwd; return { clip: side > 0 ? 'strafe_r' : 'strafe_l', once: false };
+  }
 
   private actorPos(id: string, t: number): [number, number] {
     const a = this.actors[id], base = this.sitActors[id].at as [number, number];
@@ -40,11 +52,18 @@ export class BeatPlayer {
       const a = this.actors[id], [x, z] = this.actorPos(id, t), prev = this.lastPos.get(id) ?? new Vector3(x, 0, z);
       const dx = x - prev.x, dz = z - prev.z, sp = dt > 0 ? Math.hypot(dx, dz) / dt : 0;
       a.node.position.set(x, 0.1 + (sp > 1.5 ? 0.05 * Math.abs(Math.sin(t * 11)) : 0), z); a.blob.position.set(x, 0.13, z);
-      if (sp > 0.8) { const q = Quaternion.FromEulerAngles(0, Math.atan2(dx, dz), 0); a.node.rotationQuaternion = Quaternion.Slerp(a.node.rotationQuaternion ?? q, q, Math.min(1, dt * 8)); }
+      if (sp > 0.8 && !this.isKeeper(a)) { const q = Quaternion.FromEulerAngles(0, Math.atan2(dx, dz), 0); a.node.rotationQuaternion = Quaternion.Slerp(a.node.rotationQuaternion ?? q, q, Math.min(1, dt * 8)); }
       // Kitted actors run while they travel and settle back to idle when they stop; a fresh kick keeps the frame for its follow-through.
       if (a.remy) {
-        const moving = sp > 1.2, lock = this.clipLock.get(id) ?? 0;
-        if (t >= lock && moving !== this.moving.get(id)) { this.moving.set(id, moving); a.remy.play(moving ? 'run' : this.idleClip(a)); }
+        const lock = this.clipLock.get(id) ?? 0;
+        if (t >= lock) {
+          let want = this.idleClip(a), once = false;
+          if (sp > 1.2) { if (this.isKeeper(a)) ({ clip: want, once } = this.keeperClip(a, dx, dz, sp)); else want = 'run'; }
+          if (want !== this.moving.get(id)) {
+            this.moving.set(id, want);
+            if (once) { a.remy.play(want, { loop: false, speed: 1.4 }); this.clipLock.set(id, t + 0.8); } else a.remy.play(want);
+          }
+        }
       }
       this.lastPos.set(id, new Vector3(x, 0, z));
     }
