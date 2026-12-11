@@ -1,3 +1,4 @@
+import '../vercel-analytics';
 import './app.css';
 import { pitchFull, trophy } from '../kit/art';
 import { ECOSYSTEMS, clubById, opponentKit, type LeagueClub } from '../data/ecosystems';

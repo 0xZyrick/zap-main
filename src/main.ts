@@ -1,3 +1,4 @@
+import './vercel-analytics';
 import './hud/hud.css';
 import { Hud } from './hud/hud';
 import { Session } from './game/session';
