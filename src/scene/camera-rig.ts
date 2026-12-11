@@ -11,6 +11,8 @@ export interface Shot {
   drift?: [number, number, number]; // metres per second added to the offset (slow creep)
 }
 export const SHOTS = Object.fromEntries(Object.entries(shotData).filter(([k]) => !k.startsWith('_'))) as Record<string, Shot>;
+/** Shots already authored for the mirrored (defend) frame — they look toward the -x goal, so the rig must NOT flip them again. */
+const DEFEND_SHOTS = new Set(['behind_defender', 'commit_defend2']);
 const PORTRAIT_LIFT = 2.2, LANDSCAPE_LIFT = 2.4;
 export type Anchors = Record<string, () => Vector3>;
 
@@ -35,6 +37,7 @@ export class CameraRig {
   private f = new Damped(56 * Math.PI / 180);
   private punchV = 0;
   private elapsed = 0;
+  private mirror = false;
   current = 'wide_broadcast';
 
   constructor(scene: Scene, private anchors: Anchors) {
@@ -47,20 +50,22 @@ export class CameraRig {
 
   private desired(name: string): { pos: Vector3; look: Vector3; fov: number; blend: number } {
     const s = SHOTS[name], a = this.anchors[s.anchor](), l = this.anchors[s.lookAnchor]();
-    let off = new Vector3(...s.offset);
+    // Defend views stage the play at the other end, so attack-authored shots flip their x axis; defend-authored ones already face it.
+    const fx = this.mirror !== DEFEND_SHOTS.has(name) ? -1 : 1;
+    let off = new Vector3(s.offset[0] * fx, s.offset[1], s.offset[2]);
     if (s.orbit) {
       const ang = (s.orbit.startDeg + s.orbit.degPerSec * this.elapsed) * Math.PI / 180;
-      off = new Vector3(Math.cos(ang) * s.orbit.radius, s.offset[1], Math.sin(ang) * s.orbit.radius);
+      off = new Vector3(Math.cos(ang) * s.orbit.radius * fx, s.offset[1], Math.sin(ang) * s.orbit.radius);
     }
-    if (s.drift) off = off.add(new Vector3(...s.drift).scale(Math.min(this.elapsed, 8)));
-    const look = l.add(new Vector3(...s.lookOffset)), eng = this.camera.getScene().getEngine();
+    if (s.drift) off = off.add(new Vector3(s.drift[0] * fx, s.drift[1], s.drift[2]).scale(Math.min(this.elapsed, 8)));
+    const look = l.add(new Vector3(s.lookOffset[0] * fx, s.lookOffset[1], s.lookOffset[2])), eng = this.camera.getScene().getEngine();
     if (name.startsWith('commit')) look.y -= eng.getRenderWidth() < eng.getRenderHeight() ? PORTRAIT_LIFT : LANDSCAPE_LIFT;
     return { pos: a.add(off), look, fov: s.fov * Math.PI / 180, blend: s.blend };
   }
 
-  set(name: string): void { this.current = name; this.elapsed = 0; }
-  snap(name: string): void {
-    this.set(name);
+  set(name: string, mirror = false): void { this.current = name; this.mirror = mirror; this.elapsed = 0; }
+  snap(name: string, mirror = false): void {
+    this.set(name, mirror);
     const d = this.desired(name);
     [d.pos.x, d.pos.y, d.pos.z].forEach((v, i) => { this.p[i].x = v; this.p[i].v = 0; });
     [d.look.x, d.look.y, d.look.z].forEach((v, i) => { this.t[i].x = v; this.t[i].v = 0; });
