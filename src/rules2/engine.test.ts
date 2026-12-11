@@ -51,9 +51,9 @@ describe('success chance formula (PDF section 6 worked examples)', () => {
 describe('roll outcomes and momentum (PDF section 6 tables)', () => {
   const run = (s: MatchState, a: Read, d: Read, roll: number) => resolveTurn(s, { home: a, away: d } as never, { roll });
   const mid = createMatch(3);
-  it('win + pass in midfield enters attack; win + fail is blocked (keep ball, same phase, no momentum)', () => {
+  it('win + pass in midfield enters attack; win + fail loses the ball to the opponent (no momentum change)', () => {
     let r = run(mid, 'DRIVE', 'COVER', 0); expect(r.outcome).toBe('ADVANCE'); expect(r.nextPhase).toBe('ATTACK'); expect(r.nextPossession).toBe('home'); expect(r.momentumDelta).toEqual({ home: 2, away: -2 });
-    r = run(mid, 'DRIVE', 'COVER', 99.9); expect(r.outcome).toBe('BLOCKED'); expect(r.nextPhase).toBe('MIDFIELD'); expect(r.momentumDelta).toEqual({ home: 0, away: 0 });
+    r = run(mid, 'DRIVE', 'COVER', 99.9); expect(r.outcome).toBe('TURNOVER'); expect(r.nextPossession).toBe('away'); expect(r.nextPhase).toBe('MIDFIELD'); expect(r.momentumDelta).toEqual({ home: 0, away: 0 });
   });
   it('win + pass with a FINISH or SPLIT in attack is a goal; the conceding side kicks off in midfield; momentum resets', () => {
     for (const [a, d] of [['FINISH', 'COVER'], ['SPLIT', 'PRESS']] as [Read, Read][]) {
@@ -66,12 +66,12 @@ describe('roll outcomes and momentum (PDF section 6 tables)', () => {
     expect(breakdown(a.next, 'FINISH', 'COVER').advantage).toBe(10);
     const b = playTurn(a.next, { home: 'FINISH', away: 'COVER' }, { roll: 99 }); expect(b.next.advantage).toBe(false);
   });
-  it('neutral: pass resets to midfield and keeps the ball (+1); fail wastes the turn (-1)', () => {
-    let r = run(attackState(), 'HOLD', 'DROP', 0); expect(r.outcome).toBe('KEEP_MIDFIELD'); expect(r.nextPhase).toBe('MIDFIELD'); expect(r.nextPossession).toBe('home'); expect(r.momentumDelta).toEqual({ home: 1, away: 0 });
-    r = run(attackState(), 'HOLD', 'DROP', 99); expect(r.outcome).toBe('WASTED'); expect(r.nextPhase).toBe('ATTACK'); expect(r.nextPossession).toBe('home'); expect(r.momentumDelta).toEqual({ home: -1, away: 0 });
+  it('neutral: pass keeps the ball and stays in attack (+1); fail loses the ball to the opponent (-1)', () => {
+    let r = run(attackState(), 'HOLD', 'DROP', 0); expect(r.outcome).toBe('KEEP_MIDFIELD'); expect(r.nextPhase).toBe('ATTACK'); expect(r.nextPossession).toBe('home'); expect(r.momentumDelta).toEqual({ home: 1, away: 0 });
+    r = run(attackState(), 'HOLD', 'DROP', 99); expect(r.outcome).toBe('TURNOVER'); expect(r.nextPhase).toBe('MIDFIELD'); expect(r.nextPossession).toBe('away'); expect(r.momentumDelta).toEqual({ home: -1, away: 0 });
   });
-  it('lose: pass survives back to midfield, no momentum; fail loses the ball (-3 / +3) and the opponent starts in midfield', () => {
-    let r = run(attackState(), 'FINISH', 'PRESS', 0); expect(r.outcome).toBe('SURVIVED'); expect(r.nextPhase).toBe('MIDFIELD'); expect(r.nextPossession).toBe('home'); expect(r.momentumDelta).toEqual({ home: 0, away: 0 });
+  it('lose: pass survives and keeps the phase, no momentum; fail loses the ball (-3 / +3) and the opponent starts in midfield', () => {
+    let r = run(attackState(), 'FINISH', 'PRESS', 0); expect(r.outcome).toBe('SURVIVED'); expect(r.nextPhase).toBe('ATTACK'); expect(r.nextPossession).toBe('home'); expect(r.momentumDelta).toEqual({ home: 0, away: 0 });
     r = run(attackState(), 'FINISH', 'PRESS', 99); expect(r.outcome).toBe('TURNOVER'); expect(r.nextPossession).toBe('away'); expect(r.nextPhase).toBe('MIDFIELD'); expect(r.momentumDelta).toEqual({ home: -3, away: 3 });
   });
   it('a successful WIDE win lands in the left or right zone, DRIVE and LONG in the centre; momentum is held at +/-5', () => {
