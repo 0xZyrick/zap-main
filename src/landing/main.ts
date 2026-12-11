@@ -5,6 +5,7 @@
  *  emblems, the same wordmark and board textures the app uses — so the landing and the game
  *  stay one identity (BRAND.md: one identity, different environments).
  */
+import '../vercel-analytics';
 import './landing.css';
 import { crest } from '../hud/crest';
 import { ECOSYSTEMS } from '../data/ecosystems';
