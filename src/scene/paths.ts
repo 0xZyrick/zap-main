@@ -8,6 +8,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import type { Scene } from '@babylonjs/core/scene';
 import { laneSamples, type V2 } from '../director/curve';
+import { stagePoint, IDENTITY, type StageTransform } from '../director/match-director';
 import { ICON_SVG } from '../hud/icons';
 
 /** Path decals use the card-diagram look: one flat team colour, no outline. Colours come from the club, not from the read. */
@@ -23,12 +24,11 @@ function chalkTex(scene: Scene, defend: boolean): DynamicTexture {
 }
 
 class Ribbon {
-  mesh: Mesh; private samples: V2[]; private tan: V2; private len: number[] = []; private pos: Float32Array;
+  mesh: Mesh; private samples: V2[]; private len: number[] = []; private pos: Float32Array;
+  private tf: StageTransform = IDENTITY;
   constructor(scene: Scene, name: string, pts: V2[], private y: number, private grow: number, mat: StandardMaterial, private bar = false) {
     this.samples = laneSamples(pts, 48);
     let acc = 0; this.len = this.samples.map((p, i) => (i ? (acc += Math.hypot(p[0] - this.samples[i - 1][0], p[1] - this.samples[i - 1][1])) : 0));
-    const a = this.samples[this.samples.length - 2], b = this.samples[this.samples.length - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    this.tan = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
     const n = this.samples.length, uv: number[] = [], idx: number[] = [];
     for (let i = 0; i < n; i++) { uv.push(this.len[i] / PERIOD, 0, this.len[i] / PERIOD, 1); if (i < n - 1) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
     const e = n * 2; // arrow head: base (2 verts, wide) + tip
@@ -38,23 +38,31 @@ class Ribbon {
     vd.normals = new Array(this.pos.length).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)); vd.applyToMesh(this.mesh, true);
     this.mesh.material = mat; this.mesh.isPickable = false; this.mesh.alwaysSelectAsActiveMesh = true; this.setWidth(1);
   }
+  /** Stage the ribbon onto the pitch: re-projects every vertex through the current transform. */
+  setOrigin(tf: StageTransform): void { this.tf = tf; this.setWidth(1); }
+  private at(p: V2): V2 { return stagePoint(p, this.tf); }
   setWidth(f: number): void {
     const n = this.samples.length, p = this.pos, w = (BODY + this.grow) * f;
     const put = (k: number, x: number, z: number) => { p[k * 3] = x; p[k * 3 + 1] = this.y; p[k * 3 + 2] = z; };
     for (let i = 0; i < n; i++) {
-      const s = this.samples[i], a = this.samples[Math.max(0, i - 1)], b = this.samples[Math.min(n - 1, i + 1)];
+      const s = this.at(this.samples[i]), a = this.at(this.samples[Math.max(0, i - 1)]), b = this.at(this.samples[Math.min(n - 1, i + 1)]);
       let dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
       const half = (w * (1 - 0.35 * (i / (n - 1)))) / 2; // tapers toward the head
       put(i * 2, s[0] - dz * half, s[1] + dx * half); put(i * 2 + 1, s[0] + dz * half, s[1] - dx * half);
     }
-    const e = n * 2, end = this.samples[n - 1], hh = ((HEAD + this.grow) * f) / 2;
+    const e = n * 2, end = this.at(this.samples[n - 1]), hh = ((HEAD + this.grow) * f) / 2, tan = this.headTan();
     if (this.bar) { // bar end: a blunt T instead of an arrowhead
-      const bw = hh * 1.25; put(e, end[0] - this.tan[1] * bw, end[1] + this.tan[0] * bw); put(e + 1, end[0] + this.tan[1] * bw, end[1] - this.tan[0] * bw);
-      put(e + 2, end[0] + this.tan[0] * 1.1 * f, end[1] + this.tan[1] * 1.1 * f); this.mesh.updateVerticesData(VertexBuffer.PositionKind, p); return;
+      const bw = hh * 1.25; put(e, end[0] - tan[1] * bw, end[1] + tan[0] * bw); put(e + 1, end[0] + tan[1] * bw, end[1] - tan[0] * bw);
+      put(e + 2, end[0] + tan[0] * 1.1 * f, end[1] + tan[1] * 1.1 * f); this.mesh.updateVerticesData(VertexBuffer.PositionKind, p); return;
     }
-    put(e, end[0] - this.tan[1] * hh, end[1] + this.tan[0] * hh); put(e + 1, end[0] + this.tan[1] * hh, end[1] - this.tan[0] * hh);
-    put(e + 2, end[0] + this.tan[0] * HEAD_LEN * f, end[1] + this.tan[1] * HEAD_LEN * f);
+    put(e, end[0] - tan[1] * hh, end[1] + tan[0] * hh); put(e + 1, end[0] + tan[1] * hh, end[1] - tan[0] * hh);
+    put(e + 2, end[0] + tan[0] * HEAD_LEN * f, end[1] + tan[1] * HEAD_LEN * f);
     this.mesh.updateVerticesData(VertexBuffer.PositionKind, p);
+  }
+  /** Arrow direction from the last two staged samples, so a mirrored/offset lane still points the right way. */
+  private headTan(): V2 {
+    const a = this.at(this.samples[this.samples.length - 2]), b = this.at(this.samples[this.samples.length - 1]), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
   }
 }
 
@@ -90,20 +98,22 @@ function marker(scene: Scene, id: string, at: V2) {
 }
 
 export function buildPaths(scene: Scene, lanes: Record<string, { points: number[][] }>, color: string = PATH_BLUE, opts: { defend?: boolean; order?: string[] } = {}) {
-  const reads = Object.keys(lanes), items = new Map<string, { fill: Ribbon; mk: ReturnType<typeof marker>; lane: V2[]; at: number; fm: StandardMaterial; tex: DynamicTexture; width: number; alpha: number }>();
+  const reads = Object.keys(lanes), items = new Map<string, { fill: Ribbon; mk: ReturnType<typeof marker>; lane: V2[]; staged?: V2[]; at: number; fm: StandardMaterial; tex: DynamicTexture; width: number; alpha: number }>();
   for (const r of reads) {
     const pts = lanes[r].points as V2[], tex = chalkTex(scene, !!opts.defend);
     const fm = new StandardMaterial(`path_${r}`, scene); fm.disableLighting = true; fm.emissiveTexture = tex; fm.diffuseTexture = tex; fm.backFaceCulling = false; fm.specularColor = Color3.Black(); fm.zOffset = -2; fm.opacityTexture = tex;
     const along = laneSamples(pts, 48), at = opts.defend ? 0.4 : 0.84, end = along[Math.round((along.length - 1) * at)];
     items.set(r, { lane: along, at, fill: new Ribbon(scene, `pathfill_${r}`, pts, 0.14, 0, fm, !!opts.defend), mk: marker(scene, `${r}_${!!opts.defend}_${pts[0][0]}`, end), fm, tex, width: 1, alpha: 1 });
   }
-  let vis = false, chosen: string | null = null, allowed: string[] | null = null;
+  let vis = false, chosen: string | null = null, allowed: string[] | null = null, tf: StageTransform = IDENTITY;
   void color; void opts.order;
   const apply = () => items.forEach((it, r) => { const on = vis && (!allowed || allowed.includes(r)), isC = chosen === r, a = !on ? 0 : chosen && !isC ? 0.0 : 1; it.alpha = a; it.fill.mesh.setEnabled(a > 0.01);
     it.mk.show(a > 0.01 && !chosen ? r : ''); const w = isC ? 1.7 : chosen ? 0.6 : 1; if (w !== it.width) { it.width = w; it.fill.setWidth(w); } });
+  const stage = (t: StageTransform) => { tf = t; items.forEach(it => { it.fill.setOrigin(tf); it.staged = it.lane.map(p => stagePoint(p, tf)); it.mk.place(it.staged, it.at); }); };
   return {
     show(v: boolean, only?: string[]) { vis = v; chosen = null; allowed = only ?? null; apply(); },
     choose(r: string | null) { chosen = r; apply(); },
-    update(dt: number) { items.forEach(it => { it.tex.uOffset -= dt * 0.9; it.mk.place(it.lane, it.at); }); },
+    setTransform(t: StageTransform) { stage(t); apply(); },
+    update(dt: number) { items.forEach(it => { it.tex.uOffset -= dt * 0.9; it.mk.place(it.staged ?? it.lane.map(p => stagePoint(p, tf)), it.at); }); },
   };
 }
