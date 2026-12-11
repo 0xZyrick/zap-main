@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildMatchTurn, toneOf, LAYOUTS } from './match-director';
+import { buildMatchTurn, toneOf, LAYOUTS, stageSituation, IDENTITY, type Layout } from './match-director';
 import { createMatch, playTurn } from '../rules2/engine';
 import { chooseRead } from '../rules2/ai';
 import type { TurnResult, Outcome, Side } from '../rules2/types';
@@ -45,4 +45,53 @@ describe('match director (rules v2 -> shot list)', () => {
     const t = all.find(x => x.r.outcome === 'TURNOVER')!, tb = buildMatchTurn(t.r, t.r.carrier).beat.ball.pop()!; expect(['dC', 'dW', 'dL']).toContain(tb.carry);
   });
   it('is pure: the same result gives the same timeline', () => { for (const { r } of all.slice(0, 30)) expect(JSON.stringify(buildMatchTurn(r, 'home'))).toBe(JSON.stringify(buildMatchTurn(r, 'home'))); });
+});
+
+describe('match director: staging (the play continues from where it went)', () => {
+  it('the identity stage is exactly the authored timeline', () => {
+    for (const { r } of all.slice(0, 40)) for (const you of ['home', 'away'] as Side[]) expect(JSON.stringify(buildMatchTurn(r, you))).toBe(JSON.stringify(buildMatchTurn(r, you, IDENTITY)));
+  });
+  it('a lateral stage carries the whole play wide; a goal still lands in the real net', () => {
+    const k = all.find(x => x.r.outcome === 'KEEP_MIDFIELD')!.r;
+    const base = buildMatchTurn(k, k.carrier), wide = buildMatchTurn(k, k.carrier, { mirror: false, dx: 0, dz: 12 });
+    expect(base.beat.moves.length).toBeGreaterThan(0);
+    for (let i = 0; i < base.beat.moves.length; i++) {
+      expect(wide.beat.moves[i].from[1]).toBeCloseTo(base.beat.moves[i].from[1] + 12);
+      expect(wide.beat.moves[i].to[1]).toBeCloseTo(base.beat.moves[i].to[1] + 12);
+      expect(wide.beat.moves[i].from[0]).toBeCloseTo(base.beat.moves[i].from[0]);
+    }
+    const g = all.find(x => x.r.outcome === 'GOAL')!.r;
+    const last = buildMatchTurn(g, g.carrier, { mirror: false, dx: 0, dz: 12 }).beat.ball.filter(b => !b.carry).pop()!;
+    expect(Math.abs(last.to![0])).toBeGreaterThan(52.5); // over the line
+    expect(last.to![1]).toBeCloseTo(1.8); // goal-anchored: the z offset does NOT push the shot wide of the frame
+  });
+  it('mirroring attacks the other end, and the beaten keeper is your hK on his own line', () => {
+    const g = all.find(x => x.r.outcome === 'GOAL')!.r, t = buildMatchTurn(g, 'home', { mirror: true, dx: 0, dz: 8 });
+    const last = t.beat.ball.filter(b => !b.carry).pop()!;
+    expect(last.to![0]).toBeLessThan(-52.5); // into the -x net
+    expect(last.to![1]).toBeCloseTo(1.8); // z never stages near the goal
+    const dive = t.beat.moves.find(m => m.a === 'hK');
+    expect(dive).toBeDefined();
+    expect(dive!.from[0]).toBeCloseTo(-47); // your keeper starts on his goal line, unshifted
+    expect(t.beat.moves.every(m => m.a !== 'K')).toBe(true); // K is their keeper, at home behind the play
+  });
+  it('staged situations keep every outfield actor on the pitch and keepers on their lines', () => {
+    for (const mirror of [false, true]) {
+      // midfield follows the ball in both axes; the final third keeps its authored distance to the goal (flank only)
+      for (const st of [{ mirror, dx: 14, dz: 14 }, { mirror, dx: 0, dz: -14 }, { mirror, dx: -14, dz: 0 }] as const) {
+        const sit = stageSituation(st.dx === 0 ? 'attack' : 'mid', st);
+        for (const [id, a] of Object.entries(sit.actors)) {
+          if (id === 'hK' || id === 'K') { expect(Math.abs(a.at[0])).toBeGreaterThan(45); continue; } // goal-anchored
+          expect(Math.abs(a.at[0])).toBeLessThan(53);
+          expect(Math.abs(a.at[1])).toBeLessThan(34.1);
+        }
+      }
+    }
+  });
+  it('the ball start stays behind the carrier relative to the attack direction', () => {
+    for (const mirror of [false, true]) {
+      const sit = stageSituation('mid', { mirror, dx: 6, dz: 6 }), c = sit.actors.C.at;
+      expect(Math.abs(sit.ballStart[0] - c[0])).toBeCloseTo(16); // the authored 16 m drop, mirrored for the attack direction
+    }
+  });
 });
