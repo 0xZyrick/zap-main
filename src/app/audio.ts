@@ -4,7 +4,7 @@ let music: HTMLAudioElement | null = null, click: HTMLAudioElement | null = null
 function sync(): void {
   if (!unlocked) return;
   const on = !load().mute && !inMatch && !document.hidden;
-  if (!music) { music = new Audio('/audio/menu.mp3'); music.loop = true; music.volume = 0.35; }
+  if (!music) { music = new Audio('/audio/menu.mp3'); music.loop = true; music.volume = 0.15; }
   if (on) void music.play().catch(() => { unlocked = false; }); else music.pause();
 }
 /** Browsers only allow sound after a tap, so everything starts from the first one. */
