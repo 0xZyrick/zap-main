@@ -14,10 +14,10 @@ async function signedIn(req) {
   catch { throw fail(401, 'Sign-in not accepted'); }
 }
 
-export async function walletsOf(userId) {
-  const out = [];
-  for await (const w of privy.wallets().list({ user_id: userId, chain_type: 'starknet' })) out.push(w);
-  return out;
+/** The player's server-managed Starknet wallet id, remembered on their Privy user (custom metadata). */
+export async function walletIdOf(userId) {
+  const user = await privy.users()._get(userId);
+  return { id: user.custom_metadata?.starknetWalletId ?? null, metadata: user.custom_metadata ?? {} };
 }
 
 export const bodyOf = req => typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body ?? {});
