@@ -11,10 +11,13 @@ export type Ease = 'in' | 'out' | 'inout';
 export interface Move { a: string; t0: number; t1: number; from: V2; to: V2; ease: Ease }
 export interface BallSeg { carry?: string; from?: V2; to?: V2; fromActor?: string; toActor?: string; t0: number; t1: number; arc?: number; ease?: Ease }
 export interface Fx { t: number; punch?: number; hitstop?: number }
+/** One-shot animation cue: play `clip` on actor `a` when the beat reaches time t. 'gk_dive' resolves
+ *  left/right at play time from the keeper's authored move direction, so one cue serves both goals. */
+export interface ClipCue { a: string; clip: string; t: number }
 export interface Beat {
   key: string; tone: Tone; stamp: string; caption: string; dur: number; mood: number; cue: string;
   shots: { t: number; shot: string; wipe?: boolean }[]; kick: { a: string; t: number } | null;
-  moves: Move[]; ball: BallSeg[]; fx: Fx[];
+  moves: Move[]; ball: BallSeg[]; fx: Fx[]; clips?: ClipCue[];
 }
 export interface Phase { name: 'broadcast' | 'freeze' | 'commit' | 'lock' | 'reveal' | 'consequence' | 'replay' | 'reset'; dur: number; shot: string; mood: number }
 export interface Timeline {
