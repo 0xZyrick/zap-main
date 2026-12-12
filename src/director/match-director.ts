@@ -4,7 +4,7 @@ import sits from '../data/situation2.json';
 import extrasRaw from '../data/extras.json';
 import timingData from '../data/moment-timing.json';
 import { lanePoint, type V2 } from './curve';
-import type { Beat, BallSeg, Move, Fx, Ease } from './director';
+import type { Beat, BallSeg, Move, Fx, Ease, ClipCue } from './director';
 
 export type Tone = 'win' | 'lose' | 'same';
 export type Layout = 'mid' | 'attack';
@@ -32,21 +32,48 @@ const EXTRAS = extrasRaw as unknown as Record<Layout, Record<string, { at: numbe
 export interface StagedSit { actors: Record<string, { team: string; at: V2; face: number }>; lanes: Record<string, { points: V2[] }>; defLanes: Record<string, { points: V2[] }>; ballStart: V2 }
 /** Keep outfield bodies on the grass even when the whole situation stages near a touchline. */
 const onPitch = (p: V2): V2 => [p[0], Math.min(30, Math.max(-30, p[1]))];
+/** Real kick-offs: every outfielder waits in his own half (2.5 m off the centre line). `world` is the
+ *  staged spot; the answer is the clamped WORLD spot (the taker is exempt — computeStage already put
+ *  him 1.2 m behind the centre spot). unstage() turns it back into the TEMPLATE coordinate so the beat
+ *  moves can be seeded with the same shape and nobody teleports when play develops. */
+const KICK_X = 2.5;
+function kickoffSpot(id: string, world: V2, s: StageTransform): V2 {
+  if (id === 'C') return world;
+  const carriersTeam = id === 'A' || id === 'B' || id.startsWith('h'); // sides swap with possession
+  const mine = carriersTeam !== s.mirror; // mirror=false: template home really is my team
+  const x = mine ? Math.min(world[0], -KICK_X) : Math.max(world[0], KICK_X);
+  return [x, Math.min(30, Math.max(-30, world[1]))];
+}
+/** Inverse of stagePoint for the field zone (|x| <= 48): the template coordinate that stages to `w`. */
+function unstage(w: V2, s: StageTransform): V2 {
+  return [s.mirror ? -(w[0] - s.dx) : w[0] - s.dx, w[1] - s.dz];
+}
 /** The authored situation placed on the pitch for this turn: cast + extras moved by the stage transform,
  *  faces flipped when mirrored, keepers pinned to their goals, lanes and ball start following the play. */
-export function stageSituation(layout: Layout, s: StageTransform): StagedSit {
+export function stageSituation(layout: Layout, s: StageTransform, kickoff = false): StagedSit {
   const sit = LAYOUTS[layout] as unknown as Sit & { ballStart: number[]; defLanes: Record<string, { points: number[][] }> }, out: StagedSit['actors'] = {};
   for (const [id, a] of Object.entries(sit.actors)) {
     const keeper = id === 'K' || id === 'hK', face = (a as unknown as { face: number }).face;
-    out[id] = { team: (a as unknown as { team: string }).team, at: keeper ? [a.at[0], a.at[1]] : onPitch(stagePoint(a.at as V2, s)), face: keeper ? face : face * (s.mirror ? -1 : 1) };
+    const raw = stagePoint(a.at as V2, s);
+    out[id] = { team: (a as unknown as { team: string }).team, at: keeper ? [a.at[0], a.at[1]] : onPitch(kickoff ? kickoffSpot(id, raw, s) : raw), face: keeper ? face : face * (s.mirror ? -1 : 1) };
   }
   if (s.mirror && !out.hK) out.hK = { team: 'home', at: [EXTRAS[layout].hK.at[0], EXTRAS[layout].hK.at[1]], face: EXTRAS[layout].hK.face }; // your keeper must be there to be beaten
   if (!out.K && EXTRAS[layout].K) out.K = { team: 'keeper', at: [EXTRAS[layout].K.at[0], EXTRAS[layout].K.at[1]], face: EXTRAS[layout].K.face };
-  for (const [id, a] of Object.entries(EXTRAS[layout])) if (!out[id]) out[id] = { team: 'extra', at: id === 'hK' || id === 'K' ? [a.at[0], a.at[1]] : onPitch(stagePoint(a.at as V2, s)), face: id === 'hK' || id === 'K' ? a.face : a.face * (s.mirror ? -1 : 1) };
+  for (const [id, a] of Object.entries(EXTRAS[layout])) if (!out[id]) { const raw = stagePoint(a.at as V2, s), keeper = id === 'hK' || id === 'K'; out[id] = { team: 'extra', at: keeper ? [a.at[0], a.at[1]] : onPitch(kickoff ? kickoffSpot(id, raw, s) : raw), face: keeper ? a.face : a.face * (s.mirror ? -1 : 1) }; }
   const lanes = (what: Record<string, { points: number[][] }>) => Object.fromEntries(Object.entries(what).map(([r, l]) => [r, { points: (l.points as V2[]).map(p => stagePoint(p, s)) }]));
   const c = sit.actors.C.at, rel = [sit.ballStart[0] - c[0], sit.ballStart[1] - c[1]], cW = stagePoint(c as V2, s);
   const ballStart: V2 = [cW[0] + (s.mirror ? -rel[0] : rel[0]), cW[1] + rel[1]];
   return { actors: out, lanes: lanes(sit.lanes), defLanes: lanes(sit.defLanes), ballStart };
+}
+
+/** Template-space kick-off spots: seed buildMatchTurn with these so the beat's first moves start from
+ *  where the cast ACTUALLY stands at the centre kick-off — the play develops out of the circle instead
+ *  of teleporting anyone to the unclamped template shape. */
+export function kickoffEnd(layout: Layout, s: StageTransform): Record<string, V2> {
+  const sit = LAYOUTS[layout] as unknown as Sit;
+  const out: Record<string, V2> = {};
+  for (const [id, a] of Object.entries(sit.actors)) out[id] = id === 'K' || id === 'hK' ? (a.at as V2) : unstage(kickoffSpot(id, stagePoint(a.at as V2, s), s), s);
+  return out;
 }
 
 /** Win / lose / same from YOUR side, whoever has the ball. */
@@ -75,7 +102,7 @@ interface RawBall { carry?: string; from?: string; to?: string; t0: number; t1: 
 /** Pure. One rules result (rules2) becomes one shot list: an ACTION for the two reads, then a TAIL for what the rules decided.
  *  The stage places the whole template on the pitch (continuity offset, mirrored when the opponent carries);
  *  positions resolve in template space and are transformed once at the end, so relative shape never changes. */
-export function buildMatchTurn(result: TurnResult, you: Side, stage: StageTransform = IDENTITY): MatchTimeline {
+export function buildMatchTurn(result: TurnResult, you: Side, stage: StageTransform = IDENTITY, bases?: Record<string, V2>): MatchTimeline {
   const layout: Layout = result.phase === 'MIDFIELD' ? 'mid' : 'attack', sit = LAYOUTS[layout] as unknown as Sit, youCarry = result.carrier === you;
   const A = (beats.atk as Record<string, any>)[result.atkRead], T: number = A.T, tailRaw = (beats.tails as Record<string, any>)[result.outcome];
   if (!A || !tailRaw) throw new Error(`no beat for ${result.atkRead} / ${result.outcome}`);
@@ -84,7 +111,7 @@ export function buildMatchTurn(result: TurnResult, you: Side, stage: StageTransf
   const tail = sub(tailRaw, map), d = T;
   const rawMoves: RawMove[] = [...A.moves, ...defMoves, ...tail.moves.map((m: RawMove) => shift(m, d))].map((m: RawMove) => sub(m, map));
   const rawBall: RawBall[] = [...A.ball, ...tail.ball.map((b: RawBall) => shift(b, d))];
-  const end = new Map<string, V2>(Object.entries(sit.actors).map(([k, v]) => [k, v.at as V2]));
+  const end = new Map<string, V2>(bases ? Object.entries(bases) : Object.entries(sit.actors).map(([k, v]) => [k, v.at as V2]));
   // The beaten keeper is whoever guards the goal under attack: when the play is mirrored that is your keeper hK, not K.
   const mapActor = (a: string): string => (stage.mirror && a === 'K' ? 'hK' : a);
   if (stage.mirror && layout === 'attack') end.set('hK', EXTRAS.attack.hK.at as V2); // the remapped keeper move needs a base
@@ -102,13 +129,19 @@ export function buildMatchTurn(result: TurnResult, you: Side, stage: StageTransf
     from: b.from && !ids.includes(b.from) ? stagePoint(pos(b.from, sit, end), stage) : undefined, fromActor: b.from && ids.includes(b.from) ? mapActor(b.from) : undefined,
     to: b.to && !ids.includes(b.to) ? stagePoint(pos(b.to, sit, end), stage) : undefined, toActor: b.to && ids.includes(b.to) ? mapActor(b.to) : undefined });
   const dur = T + tail.dur, fx: Fx[] = [...A.fx, ...tail.fx.map((f: Fx) => shift(f, d))];
+  // Animation cues (slides, dives, celebrations): the action's own cues plus the tail's shifted into
+  // the tail's time frame, placeholders resolved, then mapped to the mirrored keeper where needed.
+  const clips: ClipCue[] = [...(A.clips ?? []), ...(tail.clips ?? []).map((c: ClipCue) => shift(c, d))]
+    .map((c: ClipCue) => sub(c, map))
+    .map(c => ({ ...c, a: mapActor(c.a) }))
+    .filter(c => end.has(c.a));
   let shots = [...A.shots, ...tail.shots.map((s: { t: number }) => shift(s, d))] as Beat['shots'];
   if (!youCarry) shots = shots.map(s => ({ ...s, shot: s.shot === 'behind_carrier' ? 'behind_defender' : s.shot }));
   const tone = toneOf(result.outcome, youCarry), w = (beats.words as Record<string, Record<string, string[]>>)[youCarry ? 'carry' : 'defend'][result.outcome];
   const why = (beats.why as Record<string, Record<string, string>>)[result.atkRead][result.defRead];
   const stampSub = result.goal ? (tone === 'win' ? 'YOU SCORE' : 'THEY SCORE') : tone === 'win' ? 'YOU WIN THE DUEL' : tone === 'lose' ? 'THEY WIN THE DUEL' : 'STAND-OFF';
   const beat: MatchBeat = { key: `${result.atkRead}_${result.defRead}_${result.outcome}`, tone, stamp: w[0], caption: `${why}. ${w[1]}`, dur, mood: tone === 'win' ? (result.goal ? 1 : 0.8) : tone === 'lose' ? 0.1 : 0.5, cue: result.outcome.toLowerCase(),
-    shots, kick: A.kick, moves, ball, fx, stampAt: d + (tail.stampAt ?? 0.3), stampSub };
+    shots, kick: A.kick, moves, ball, fx, clips, stampAt: d + (tail.stampAt ?? 0.3), stampSub };
   const defend = !youCarry, TM = timingData;
   const phases: Phase[] = [
     { name: 'broadcast', dur: TM.broadcast, shot: 'wide_broadcast', mood: 0.35 }, { name: 'freeze', dur: TM.freeze, shot: defend ? 'behind_defender' : 'behind_carrier', mood: 0.05 },
