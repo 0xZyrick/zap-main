@@ -5,12 +5,14 @@ import type { Beat, Ease } from '../director/director';
 
 const ease = (e: Ease | undefined, t: number) => { t = Math.max(0, Math.min(1, t)); return e === 'in' ? t * t : e === 'out' ? 1 - (1 - t) * (1 - t) : t * t * (3 - 2 * t); };
 /** Keeper movement tuning: metres per second above which a sideways move becomes a dive; +1 or -1 to flip which way is left. */
-const GK_DIVE_SPEED = 6, GK_SIDE_SIGN = 1;
+const GK_DIVE_SPEED = 4.2, GK_SIDE_SIGN = 1;
+/** Outfield locomotion tiers: metres per second at which a travel becomes a run, and below which it is a walk. */
+const RUN_SPEED = 4.5, WALK_SPEED = 1.9;
 export interface Hooks { punch(a: number): void; wipe(): void; hitstop(s: number): void; shot(name: string): void }
 
 /** Plays a Beat (pure data) on the actors and the ball. Nothing here decides an outcome. */
 export class BeatPlayer {
-  t = 0; private fxDone = new Set<number>(); private shotIdx = -1; private kicked = false; private hold = 0; private lastPos = new Map<string, Vector3>();
+  t = 0; private fxDone = new Set<number>(); private cueDone = new Set<number>(); private shotIdx = -1; private kicked = false; private hold = 0; private lastPos = new Map<string, Vector3>();
   private moving = new Map<string, string>(); private clipLock = new Map<string, number>();
   constructor(private actors: Record<string, Actor>, private ball: Mesh, private beat: Beat, private hooks: Hooks, private sitActors: Record<string, { at: number[] }>) {}
 
@@ -21,6 +23,8 @@ export class BeatPlayer {
   }
   private isKeeper(a: Actor): boolean { return a.name === 'K' || a.name === 'hK'; }
   private idleClip(a: Actor): string { return this.isKeeper(a) ? 'gk_idle' : 'idle'; }
+  /** Outfield travel clip from speed: sprint reads as run, everything quicker than a shuffle as jog, the rest as walk. */
+  private runClip(sp: number): string { return sp > RUN_SPEED ? 'run' : sp > WALK_SPEED ? 'jog' : 'walk'; }
   /** Keeper clip from his velocity in his own frame: he keeps facing the play, slides sideways with strafe, dives when the move is fast, and only jogs when he goes forward or back.
    *  If left and right look swapped in a match, flip GK_SIDE_SIGN. */
   private keeperClip(a: Actor, dx: number, dz: number, sp: number): { clip: string; once: boolean } {
@@ -29,6 +33,33 @@ export class BeatPlayer {
     if (Math.abs(side) < 0.55) return { clip: 'jog', once: false };
     if (sp > GK_DIVE_SPEED) return { clip: side > 0 ? 'gk_dive_r' : 'gk_dive_l', once: true };
     void fwd; return { clip: side > 0 ? 'strafe_r' : 'strafe_l', once: false };
+  }
+  /** Which way the keeper dives for a 'gk_dive' cue: the direction of his authored move around the cue
+   *  time, read through his facing so the same cue picks the right clip at both ends of the pitch. */
+  private diveSide(a: Actor, t: number): string {
+    let dx = 0, dz = 0;
+    for (const m of this.beat.moves) if (m.a === a.name && m.t1 > m.t0 && m.t0 <= t + 0.25 && t <= m.t1) { dx = m.to[0] - m.from[0]; dz = m.to[1] - m.from[1]; break; }
+    if (!dx && !dz) for (const m of this.beat.moves) if (m.a === a.name && m.t1 > m.t0 && m.t0 >= t - 0.1) { dx = m.to[0] - m.from[0]; dz = m.to[1] - m.from[1]; break; }
+    const q = a.node.rotationQuaternion ?? Quaternion.Identity(), f = new Vector3(0, 0, 1); f.rotateByQuaternionToRef(q, f);
+    const sp = Math.hypot(dx, dz) || 1;
+    return GK_SIDE_SIGN * ((dx * f.z - dz * f.x) / sp) >= 0 ? 'gk_dive_r' : 'gk_dive_l';
+  }
+  /** One-shot cue clip: plays once at natural pace and holds its lock for the clip's real length, so nothing cuts it off mid-dive. */
+  private playOnce(a: Actor, clip: string, speed = 1): void {
+    const g = a.remy!.play(clip, { loop: false, speed });
+    if (!g) return;
+    this.clipLock.set(a.name, this.t + (g.to - g.from) / 30 / speed + 0.05);
+    this.moving.set(a.name, clip);
+  }
+  /** Fire the beat's animation cues: every cue whose time has passed, once, unless an earlier clip still owns the actor. */
+  private runCues(): void {
+    (this.beat.clips ?? []).forEach((c, i) => {
+      if (this.t < c.t || this.cueDone.has(i)) return;
+      this.cueDone.add(i);
+      const a = this.actors[c.a];
+      if (!a?.remy || this.t < (this.clipLock.get(c.a) ?? 0)) return;
+      this.playOnce(a, c.clip === 'gk_dive' ? this.diveSide(a, this.t) : c.clip, c.clip === 'gk_dive' ? 1.1 : 1);
+    });
   }
 
   private actorPos(id: string, t: number): [number, number] {
@@ -42,6 +73,7 @@ export class BeatPlayer {
     if (this.hold > 0) { this.hold -= dt; dt = 0; } else this.t += dt;
     const t = this.t, b = this.beat;
     b.fx.forEach((f, i) => { if (t >= f.t && !this.fxDone.has(i)) { this.fxDone.add(i); if (f.punch) this.hooks.punch(f.punch); if (f.hitstop) { this.hold = f.hitstop; this.hooks.hitstop(f.hitstop); } } });
+    this.runCues();
     for (let i = b.shots.length - 1; i >= 0; i--) if (t >= b.shots[i].t) { if (i !== this.shotIdx) { this.shotIdx = i; this.hooks.shot(b.shots[i].shot); if (b.shots[i].wipe) this.hooks.wipe(); } break; }
     if (b.kick && !this.kicked && t >= b.kick.t) {
       this.kicked = true; const a = this.actors[b.kick.a];
@@ -58,7 +90,7 @@ export class BeatPlayer {
         const lock = this.clipLock.get(id) ?? 0;
         if (t >= lock) {
           let want = this.idleClip(a), once = false;
-          if (sp > 1.2) { if (this.isKeeper(a)) ({ clip: want, once } = this.keeperClip(a, dx, dz, sp)); else want = 'run'; }
+          if (sp > 0.9) { if (this.isKeeper(a)) ({ clip: want, once } = this.keeperClip(a, dx, dz, sp)); else want = this.runClip(sp); }
           if (want !== this.moving.get(id)) {
             this.moving.set(id, want);
             if (once) { a.remy.play(want, { loop: false, speed: 1.4 }); this.clipLock.set(id, t + 0.8); } else a.remy.play(want);
