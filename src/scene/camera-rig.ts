@@ -11,9 +11,13 @@ export interface Shot {
   drift?: [number, number, number]; // metres per second added to the offset (slow creep)
 }
 export const SHOTS = Object.fromEntries(Object.entries(shotData).filter(([k]) => !k.startsWith('_'))) as Record<string, Shot>;
-/** Shots already authored for the mirrored (defend) frame — they look toward the -x goal, so the rig must NOT flip them again. */
-const DEFEND_SHOTS = new Set(['behind_defender', 'commit_defend2']);
+/** Every shot is authored in the attack frame (play running at the +x goal). When the play is mirrored
+ *  (the opponent carries, the whole board stages at your end) the rig flips the x axis, so the camera
+ *  ends up on the same side of the action as authored: behind YOUR defender when you defend, behind
+ *  the carrier when he runs. Nothing is exempt — keepers and goal anchors already resolve mirrored. */
 const PORTRAIT_LIFT = 2.2, LANDSCAPE_LIFT = 2.4;
+/** Calmer camera: a little more smoothing time on every shot, so the rig glides instead of chasing. */
+const CALM = 1.35;
 export type Anchors = Record<string, () => Vector3>;
 
 // Critically damped spring (Unity SmoothDamp). One virtual camera, driven only by shot data.
@@ -50,8 +54,7 @@ export class CameraRig {
 
   private desired(name: string): { pos: Vector3; look: Vector3; fov: number; blend: number } {
     const s = SHOTS[name], a = this.anchors[s.anchor](), l = this.anchors[s.lookAnchor]();
-    // Defend views stage the play at the other end, so attack-authored shots flip their x axis; defend-authored ones already face it.
-    const fx = this.mirror !== DEFEND_SHOTS.has(name) ? -1 : 1;
+    const fx = this.mirror ? -1 : 1;
     let off = new Vector3(s.offset[0] * fx, s.offset[1], s.offset[2]);
     if (s.orbit) {
       const ang = (s.orbit.startDeg + s.orbit.degPerSec * this.elapsed) * Math.PI / 180;
@@ -60,7 +63,7 @@ export class CameraRig {
     if (s.drift) off = off.add(new Vector3(s.drift[0] * fx, s.drift[1], s.drift[2]).scale(Math.min(this.elapsed, 8)));
     const look = l.add(new Vector3(s.lookOffset[0] * fx, s.lookOffset[1], s.lookOffset[2])), eng = this.camera.getScene().getEngine();
     if (name.startsWith('commit')) look.y -= eng.getRenderWidth() < eng.getRenderHeight() ? PORTRAIT_LIFT : LANDSCAPE_LIFT;
-    return { pos: a.add(off), look, fov: s.fov * Math.PI / 180, blend: s.blend };
+    return { pos: a.add(off), look, fov: s.fov * Math.PI / 180, blend: Math.min(1.4, s.blend * CALM) };
   }
 
   set(name: string, mirror = false): void { this.current = name; this.mirror = mirror; this.elapsed = 0; }
