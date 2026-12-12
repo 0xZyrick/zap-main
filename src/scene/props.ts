@@ -53,7 +53,7 @@ export function buildCornerFlags(scene: Scene): Mesh {
 
 export const BOARD_IDS = ['north', 'south', 'west', 'east'] as const;
 export type BoardId = typeof BOARD_IDS[number];
-const BOARD_H = 1.1;
+const BOARD_H = 1.4; // LED perimeter boards: tall enough to read from the broadcast camera, still under the crossbar height
 
 /** Four named ad boards. Each has its own material "sponsor_<id>"; swap the image with setSponsor. Pass url 'auto' for the banner sheets built by scripts/make-ads.py from scripts/assets/ads. */
 const SHEET_TILES: Record<BoardId, number> = { north: 3, south: 3, west: 3, east: 3 };
