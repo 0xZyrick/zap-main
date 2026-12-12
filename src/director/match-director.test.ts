@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildMatchTurn, toneOf, LAYOUTS, stageSituation, IDENTITY, type Layout } from './match-director';
+import { buildMatchTurn, toneOf, LAYOUTS, stageSituation, kickoffEnd, IDENTITY, type Layout } from './match-director';
 import { createMatch, playTurn } from '../rules2/engine';
 import { chooseRead } from '../rules2/ai';
 import type { TurnResult, Outcome, Side } from '../rules2/types';
@@ -92,6 +92,57 @@ describe('match director: staging (the play continues from where it went)', () =
     for (const mirror of [false, true]) {
       const sit = stageSituation('mid', { mirror, dx: 6, dz: 6 }), c = sit.actors.C.at;
       expect(Math.abs(sit.ballStart[0] - c[0])).toBeCloseTo(16); // the authored 16 m drop, mirrored for the attack direction
+    }
+  });
+});
+
+describe('match director: centre kick-off (real restarts stage like real matches)', () => {
+  const kickStage = (mirror: boolean) => { const cT = (LAYOUTS['mid'] as unknown as { actors: Record<string, { at: number[] }> }).actors.C.at; return { mirror, dx: (mirror ? 1.2 : -1.2) - (mirror ? -cT[0] : cT[0]), dz: -cT[1] }; };
+  it('the taker stands over the ball: C lands 1.2 m behind the centre spot, everyone else in their own half', () => {
+    for (const mirror of [false, true]) {
+      const sit = stageSituation('mid', kickStage(mirror), true);
+      const c = sit.actors.C.at;
+      expect(Math.abs(c[0])).toBeCloseTo(1.2); // just behind the centre spot on his own half
+      expect(c[1]).toBeCloseTo(0); // the centre line
+      for (const [id, a] of Object.entries(sit.actors)) {
+        if (id === 'hK' || id === 'K') continue; // keepers stay on their lines
+        if (id === 'C') continue;
+        const carriers = id === 'A' || id === 'B' || id.startsWith('h');
+        const mine = carriers !== mirror;
+        if (mine) expect(a.at[0]).toBeLessThanOrEqual(-2.5 + 1e-9);
+        else expect(a.at[0]).toBeGreaterThanOrEqual(2.5 - 1e-9);
+        expect(Math.abs(a.at[1])).toBeLessThan(34.1);
+      }
+    }
+  });
+  it('the staged kickoff shape round-trips: template seeds stage back to the clamped world spots', () => {
+    for (const mirror of [false, true]) {
+      const s = kickStage(mirror), bases = kickoffEnd('mid', s), sit = stageSituation('mid', s, true);
+      for (const [id, p] of Object.entries(bases)) {
+        if (id === 'hK' || id === 'K') continue; // keepers are world-pinned, not staged
+        const w = sit.actors[id].at, tx = s.mirror ? -p[0] : p[0], wx = tx + s.dx;
+        expect(wx).toBeCloseTo(w[0], 5);
+        expect(p[1] + s.dz).toBeCloseTo(w[1], 5);
+      }
+    }
+  });
+  it('a kick-off beat starts from the real kickoff shape: no move begins from a spot in the wrong half', () => {
+    for (const mirror of [false, true]) {
+      const s = kickStage(mirror), bases = kickoffEnd('mid', s);
+      const k = all.find(x => x.r.phase === 'MIDFIELD' && x.r.outcome !== 'GOAL')!.r;
+      const t = buildMatchTurn(k, mirror ? 'away' : 'home', s, bases);
+      for (const m of t.beat.moves) {
+        if (m.a === 'hK' || m.a === 'K') continue;
+        const fromMine = s.mirror ? m.from[0] >= 2.5 - 0.01 : m.from[0] <= -2.5 + 0.01;
+        const fromFoe = s.mirror ? m.from[0] <= -2.5 + 0.01 : m.from[0] >= 2.5 - 0.01;
+        expect(fromMine || fromFoe).toBe(true); // every move departs from a legal kickoff position
+      }
+    }
+  });
+  it('non-kickoff staging is untouched by the flag', () => {
+    for (const { r } of all.slice(0, 20)) for (const you of ['home', 'away'] as Side[]) {
+      const s = kickStage(you === 'away');
+      expect(JSON.stringify(buildMatchTurn(r, you, s))).toBe(JSON.stringify(buildMatchTurn(r, you, s, undefined)));
     }
   });
 });
