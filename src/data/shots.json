@@ -3,13 +3,13 @@
   "wide_broadcast": {
     "anchor": "ball",
     "offset": [
-      -14,
-      6,
+      -12,
+      5,
       0
     ],
     "lookAnchor": "ball",
     "lookOffset": [
-      9,
+      8,
       1.2,
       0
     ],
@@ -52,20 +52,20 @@
     "duration": 2.0
   },
   "behind_defender": {
-    "anchor": "defender",
+    "anchor": "ball",
     "offset": [
-      5.5,
-      1.9,
-      -0.6
+      4.5,
+      2.6,
+      1.4
     ],
-    "lookAnchor": "defender",
+    "lookAnchor": "ball",
     "lookOffset": [
-      -14,
-      1.2,
-      0
+      -7,
+      1.1,
+      -0.4
     ],
-    "fov": 56,
-    "blend": 0.5,
+    "fov": 52,
+    "blend": 0.4,
     "duration": 2.0
   },
   "side_track": {
@@ -88,9 +88,9 @@
   "goal_line": {
     "anchor": "goal",
     "offset": [
-      -9,
-      1.1,
-      6
+      -6,
+      1.6,
+      4
     ],
     "lookAnchor": "goal",
     "lookOffset": [
@@ -98,8 +98,8 @@
       1.2,
       0
     ],
-    "fov": 58,
-    "blend": 0.6,
+    "fov": 56,
+    "blend": 0.3,
     "duration": 2.0
   },
   "keeper_cam": {
@@ -132,12 +132,12 @@
       1.3,
       0
     ],
-    "fov": 48,
-    "blend": 0.4,
+    "fov": 46,
+    "blend": 0.28,
     "duration": 3.0,
     "orbit": {
-      "radius": 6,
-      "degPerSec": 40,
+      "radius": 6.5,
+      "degPerSec": 15,
       "startDeg": 200
     }
   },
@@ -175,8 +175,8 @@
     "blend": 0.7,
     "duration": 5.0,
     "drift": [
-      0.25,
-      -0.06,
+      0.12,
+      -0.04,
       0
     ]
   },
@@ -288,28 +288,28 @@
     "duration": 3.0,
     "orbit": {
       "radius": 7,
-      "degPerSec": 35,
+      "degPerSec": 18,
       "startDeg": 180
     }
   },
   "commit_defend2": {
-    "anchor": "defender",
+    "anchor": "ball",
     "offset": [
-      11,
-      8.5,
-      -1
+      9,
+      7,
+      -2
     ],
-    "lookAnchor": "defender",
+    "lookAnchor": "ball",
     "lookOffset": [
-      -10,
-      0,
-      -1
+      -5,
+      0.4,
+      -2
     ],
-    "fov": 72,
-    "blend": 0.7,
+    "fov": 64,
+    "blend": 0.5,
     "duration": 5.0,
     "drift": [
-      -0.15,
+      -0.12,
       -0.05,
       0
     ]
