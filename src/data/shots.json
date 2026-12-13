@@ -52,19 +52,19 @@
     "duration": 2.0
   },
   "behind_defender": {
-    "anchor": "ball",
+    "anchor": "defender",
     "offset": [
-      4.5,
-      2.6,
-      1.4
+      10,
+      6,
+      2
     ],
     "lookAnchor": "ball",
     "lookOffset": [
-      -7,
-      1.1,
-      -0.4
+      -4,
+      1,
+      0
     ],
-    "fov": 52,
+    "fov": 55,
     "blend": 0.4,
     "duration": 2.0
   },
@@ -136,8 +136,8 @@
     "blend": 0.28,
     "duration": 3.0,
     "orbit": {
-      "radius": 6.5,
-      "degPerSec": 15,
+      "radius": 4.5,
+      "degPerSec": 7,
       "startDeg": 200
     }
   },
@@ -176,7 +176,7 @@
     "duration": 5.0,
     "drift": [
       0.12,
-      -0.04,
+      0,
       0
     ]
   },
@@ -266,7 +266,7 @@
     "duration": 5.0,
     "drift": [
       -0.2,
-      -0.08,
+      0,
       0
     ]
   },
@@ -287,30 +287,30 @@
     "blend": 0.4,
     "duration": 3.0,
     "orbit": {
-      "radius": 7,
-      "degPerSec": 18,
+      "radius": 5,
+      "degPerSec": 7,
       "startDeg": 180
     }
   },
   "commit_defend2": {
-    "anchor": "ball",
+    "anchor": "defender",
     "offset": [
-      9,
-      7,
-      -2
+      13,
+      8,
+      2
     ],
     "lookAnchor": "ball",
     "lookOffset": [
-      -5,
-      0.4,
-      -2
+      -2,
+      1,
+      0
     ],
-    "fov": 64,
+    "fov": 60,
     "blend": 0.5,
     "duration": 5.0,
     "drift": [
       -0.12,
-      -0.05,
+      0,
       0
     ]
   }

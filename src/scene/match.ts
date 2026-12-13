@@ -2,14 +2,12 @@ import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector';
 import { ColorCurves } from '@babylonjs/core/Materials/colorCurves';
 import { createStadiumScene, type Tier } from './stadium-scene';
 import { loadKitAssets, spawnKitActor, makeBall, makeTrail, makeRing, recolorKit, type Actor } from './actors';
-import { buildPaths } from './paths';
 import { BeatPlayer } from './beat-player';
 import { sfx } from '../audio/sfx';
 import { MomentHud, CLUBS } from '../hud/moment-hud';
 import clubsData from '../data/clubs.json';
 import { Matrix } from '@babylonjs/core/Maths/math.vector';
 import { buildMatchTurn, LAYOUTS, stageSituation, stagePoint, kickoffEnd, IDENTITY, type Layout, type MatchTimeline, type Phase, type StageTransform } from '../director/match-director';
-import { laneSamples, type V2 } from '../director/curve';
 import { clockPlan, createMatch, playTurn, readsFor, safeRead } from '../rules2/engine';
 import { CHAIN, READ_IDX, READ_NAMES } from '../chain/config';
 import { BotMatch } from '../chain/bot-client';
@@ -78,38 +76,6 @@ for (const id of IDS) {
 }
 const ball = makeBall(scene, new Vector3(-28, 0.22, -8)), trail = makeTrail(scene, ball), ring = makeRing(scene);
 Object.assign(app.anchors, { ball: () => ball.position, carrier: () => actors.C.node.position, defender: () => actors.dC.node.position, keeper: () => (stage.mirror ? actors.hK : actors.K).node.position });
-const pathSets: Record<string, ReturnType<typeof buildPaths>> = {};
-/** Which teammate each read is aimed at: the nearest OUR-side outfielder to the lane's end spot, picked
- *  fresh every turn so each numbered badge hangs over a real head — tap 1 and player 1 is the target. */
-const READ_END: Record<string, number> = { 'mid-atk': 0.84, 'attack-atk': 0.84, 'mid-def': 0.4, 'attack-def': 0.4 };
-const readTargets: Record<string, Record<string, string | null>> = {};
-function computeTargets(): void {
-  const cs = state.possession;
-  const ours = (id: string) => id !== 'hK' && id !== 'K' && id !== 'C' && ((id === 'A' || id === 'B' || id.startsWith('h')) === (cs === YOU));
-  for (const setKey of Object.keys(pathSets)) {
-    const [l, kind] = setKey.split('-') as [Layout, 'atk' | 'def'], lanes = kind === 'atk' ? lay(l).lanes : lay(l).defLanes;
-    const sit = stageSituation(l, stage, stagedKickoff), map: Record<string, string | null> = {}, taken = new Set<string>();
-    for (const r of ORDER[setKey]) {
-      const pts = (lanes[r]?.points ?? []) as V2[]; if (!pts.length) { map[r] = null; continue; }
-      const end = laneSamples(pts, 48)[Math.round(48 * READ_END[setKey])], sp = stagePoint(end, stage);
-      let best: string | null = null, bd = 1e9;
-      for (const id of IDS) {
-        if (!ours(id) || taken.has(id)) continue;
-        const a = sit.actors[id]; if (!a) continue;
-        const d = Math.hypot(a.at[0] - sp[0], a.at[1] - sp[1]);
-        if (d < bd) { bd = d; best = id; }
-      }
-      if (best && bd <= 16) { taken.add(best); map[r] = best; } else map[r] = null;
-    }
-    readTargets[setKey] = map;
-  }
-}
-/** Live head anchor for a read's badge: above the target teammate as he stands right now. */
-const anchorOf = (setKey: string) => (r: string): Vector3 | null => {
-  const id = readTargets[setKey]?.[r], a = id ? actors[id] : null;
-  return a && a.node.isEnabled() ? a.node.position.add(new Vector3(0, 2.05, 0)) : null;
-};
-for (const l of ['mid', 'attack'] as Layout[]) { pathSets[`${l}-atk`] = buildPaths(scene, lay(l).lanes, CLUBS.you.color, { order: l === 'mid' ? ['LONG', 'DRIVE', 'WIDE'] : ['HOLD', 'FINISH', 'SPLIT'], anchorOf: anchorOf(`${l}-atk`) }); pathSets[`${l}-def`] = buildPaths(scene, lay(l).defLanes, CLUBS.you.color, { defend: true, order: ['COVER', 'PRESS', 'DROP'], anchorOf: anchorOf(`${l}-def`) }); }
 const cc = new ColorCurves(); scene.imageProcessingConfiguration.colorCurves = cc; scene.imageProcessingConfiguration.colorCurvesEnabled = true; scene.imageProcessingConfiguration.isEnabled = true;
 cc.highlightsHue = 42; cc.highlightsDensity = 18; cc.highlightsSaturation = 12; cc.shadowsHue = 232; cc.shadowsDensity = 22; cc.shadowsSaturation = 14; // static grade: warm highlights, cool shadows, kept subtle
 
@@ -126,7 +92,7 @@ let state: MatchState = sc
   : createMatch(seed, { ...(formation && formation in FORMATIONS ? { home: { formation } } : {}), ...(rival ? { away: teamOf(rival) } : {}) }), pending: { next: MatchState; result: TurnResult } | null = null, tl: MatchTimeline | null = null, player: BeatPlayer | null = null;
 let forced: Read | null = (q.get('opp') as Read) || null, auto: Read | null = (q.get('auto') as Read) || null, you: Read | null = null, opp: Read = 'COVER';
 let phase: Phase & { t: number } = { name: 'broadcast', dur: timing.broadcast, shot: 'wide_broadcast', mood: 0.35, t: 0 };
-let hold = 0, sat = 0, satTarget = 0, stampShown = false, gainShown = false, first = true, restaged = true, faded = false, minute = sc ? sc.start.minute : 0, ended = false;
+let hold = 0, sat = 0, satTarget = 0, stampShown = false, gainShown = false, first = true, restaged = true, minute = sc ? sc.start.minute : 0, ended = false;
 let restartWide = false; // the full-stadium establishing view is reserved for real restarts (kick-off, goal, half-time)
 let rollTarget = new Vector3(0, 0.22, 0); // where the kickoff roll ends: frozen each broadcast so the carrier can turn to watch the ball without the ball chasing his facing
 // ---- play continuity ---------------------------------------------------------------
@@ -135,19 +101,20 @@ let rollTarget = new Vector3(0, 0.22, 0); // where the kickoff roll ends: frozen
 // ball, and `kickoff` marks real restarts (goal, half-time, kick-off) which alone stage from the centre.
 let stage: StageTransform = IDENTITY, ballEnd: Vector3 | null = null, kickoff = !sc, rollIn = true, rollFrom = new Vector3(0, 0.22, 0); // a challenge starts mid-story: no centre kick-off
 let stagedKickoff = false; // the CURRENT turn was staged as a real centre kick-off (own-half clamp + centre-spot ball)
-/** Between-turn flow: after a beat dies the cast jogs from where they stand into the next staged shape
- *  while the ball stays in real hands: whoever it died with keeps it at his feet (a loose ball is
- *  collected by the nearest player of the team in possession) and that player then takes the next
- *  action — a pass to the taker. A jammed receiver plays the back-pass instead. Real restarts stay instant. */
-let repo: { from: Record<string, Vector3>; to: Record<string, [number, number]>; face: Record<string, number>; clip: Record<string, string>; lag: Record<string, number>; ballFrom: Vector3; elapsed: number; dur: number; holder: string | null; collect: string | null; heldAt: number; leg: { from: Vector3; t: number; dur: number; arc: number } | null; jam: boolean } | null = null;
-/** Who the last play left holding the ball (resolved actor id) and whether the receiver was jammed:
- *  a jam (no chance moment) has him pass BACK to the sender — the playmaker the ball came from —
- *  instead of distributing forward. Set at reset, consumed by the next smooth restage. */
-let handoff: { holder: string | null; jam: boolean } | null = null;
-/** Actor ids that wear the team in possession's colours (restage's side map): the ball may only be
- *  carried by one of them, so a defender who won a turnover hands the ball to the nearest of these. */
+/** Between-turn flow: the ball receiver stays on it and takes the next action. Jammed/drawn plays
+ *  return the ball to its sender; only a genuinely loose ball needs to be collected. */
+let repo: { from: Record<string, Vector3>; to: Record<string, [number, number]>; face: Record<string, number>; clip: Record<string, string>; lag: Record<string, number>; ballFrom: Vector3; elapsed: number; dur: number; holder: string | null; collect: string | null; heldAt: number; leg: { from: Vector3; t: number; dur: number; arc: number; toActor?: string } | null; jam: boolean; returnTo: Actor | null } | null = null;
+/** Receiver and sender from the previous beat. The sender is retained by actor identity so role
+ *  promotion does not break a required back-pass. */
+let handoff: { holder: string | null; sender: Actor | null; previous: Side; jam: boolean } | null = null;
+/** Role ids that represent the current possessing side before a turnover restage. */
 const MINE = IDS.filter(id => id === 'C' || id === 'A' || id === 'B' || (id.startsWith('h') && id !== 'hK'));
 const REPO_DUR = 2.4; // baseline jog time; restage scales it by the farthest walk (1.6-4.6 s)
+const isOutfielder = (id: string) => IDS.includes(id) && id !== 'K' && id !== 'hK';
+function promoteToCarrier(id: string): void {
+  if (!isOutfielder(id) || id === 'C') return;
+  [actors.C, actors[id]] = [actors[id], actors.C];
+}
 app.anchors.goal = () => new Vector3(stage.mirror ? -52.5 : 52.5, 0, Math.max(-12, Math.min(12, ball.position.z))); // film the net the play actually runs at; slides along the goal line so the ball stays framed
 const layoutOf = (s: MatchState): Layout => (s.phase === 'MIDFIELD' ? 'mid' : 'attack');
 /** Where this turn's situation sits: the carrier picks the ball up where the last beat left it. The final
@@ -162,14 +129,13 @@ function computeStage(s: MatchState, isKickoff: boolean): StageTransform {
     return { mirror, dx: (mirror ? 1.2 : -1.2) - (mirror ? -cT[0] : cT[0]), dz: -cT[1] };
   }
   const cT = lay(layoutOf(s)).actors.C.at;
-  if (s.phase === 'ATTACK') return { mirror, dx: 0, dz: CLAMP_N(ballEnd.z, LATERAL) - cT[1] };
+  const lateralMirror = ballEnd.z < 0, carrierZ = lateralMirror ? -cT[1] : cT[1];
+  if (s.phase === 'ATTACK') return { mirror, dx: 0, dz: CLAMP_N(ballEnd.z, LATERAL) - carrierZ, lateralMirror };
   const ax = mirror ? -cT[0] : cT[0];
-  return { mirror, dx: CLAMP_N(ballEnd.x, LONGITUDE) - ax, dz: CLAMP_N(ballEnd.z, LATERAL) - cT[1] };
+  return { mirror, dx: CLAMP_N(ballEnd.x, LONGITUDE) - ax, dz: CLAMP_N(ballEnd.z, LATERAL) - carrierZ, lateralMirror };
 }
 const hud = new MomentHud(document.getElementById('hud')!, [], q.has('debug'), o => (forced = o as Read | null));
 if (sc) { const comp = document.querySelector('.comp'); if (comp) comp.innerHTML = `<span class="kicker">${sc.title}</span><span>${sc.win.label}</span>`; }
-/** Hovering (or pressing) a dock button lights its badge on the pitch before the pick is locked. */
-hud.onHover = r => { if (phase.name === 'commit') pathSets[key()].hover(r); };
 const ORDER: Record<string, string[]> = { 'mid-atk': ['LONG', 'DRIVE', 'WIDE'], 'attack-atk': ['HOLD', 'FINISH', 'SPLIT'], 'mid-def': ['COVER', 'PRESS', 'DROP'], 'attack-def': ['COVER', 'PRESS', 'DROP'] };
 const setScore = () => hud.scoreboard(state.score.home, state.score.away, `${minute}'`);
 const toScreen = (p: Vector3) => { const eng = app.engine, cam = scene.activeCamera!, w = eng.getRenderWidth(), h = eng.getRenderHeight(), v = Vector3.Project(p, Matrix.Identity(), scene.getTransformMatrix(), cam.viewport.toGlobal(w, h)); return { x: Math.min(0.85, Math.max(0.15, v.x / w)), y: Math.min(0.45, Math.max(0.12, v.y / h - 0.1)) }; };
@@ -204,15 +170,26 @@ hud.onEnd = () => {
 };
 function restage(s: MatchState, smooth = false): void {
   const L = layoutOf(s), sit = stageSituation(L, stage, stagedKickoff), carrierSide = s.possession;
-  if (smooth) repo = { from: {}, to: {}, face: {}, clip: {}, lag: {}, ballFrom: ball.position.clone(), elapsed: 0, dur: REPO_DUR, holder: null, collect: null, heldAt: 0, leg: null, jam: !!handoff?.jam };
-  if (smooth) { // the ball journey: the receiver keeps it; a loose ball is collected by the nearest teammate
-    const H = handoff?.holder;
-    if (H && MINE.includes(H) && actors[H]?.node.isEnabled()) repo!.holder = H;
-    else {
-      let best: string | null = null, bd = 1e9;
-      for (const id of MINE) { const n = actors[id].node.position, d = Math.hypot(n.x - ball.position.x, n.z - ball.position.z); if (d < bd) { bd = d; best = id; } }
-      if (best) { if (bd > 0.9) repo!.collect = best; else repo!.holder = best; } // already standing on it
+  if (smooth) {
+    const received = !!handoff?.holder && isOutfielder(handoff.holder);
+    let holder = received ? handoff!.holder : null;
+    let collect = false;
+    if (!received) {
+      const candidates = handoff && handoff.previous !== s.possession
+        ? IDS.filter(id => isOutfielder(id) && !MINE.includes(id))
+        : MINE.filter(isOutfielder);
+      let nearest = '', distance = Infinity;
+      for (const id of candidates) {
+        const n = actors[id].node.position, d = Math.hypot(n.x - ball.position.x, n.z - ball.position.z);
+        if (d < distance) { distance = d; nearest = id; }
+      }
+      holder = nearest || null;
+      collect = !!holder && distance > 0.9;
     }
+    const sender = handoff?.sender ?? null;
+    if (holder) promoteToCarrier(holder);
+    repo = { from: {}, to: {}, face: {}, clip: {}, lag: {}, ballFrom: ball.position.clone(), elapsed: 0, dur: REPO_DUR, holder: holder && !collect ? 'C' : null, collect: holder && collect ? 'C' : null, heldAt: 0, leg: null, jam: !!handoff?.jam, returnTo: sender };
+    handoff = null;
   }
   let maxD = 0;
   for (const id of IDS) {
@@ -237,11 +214,7 @@ function faceCarrier(dt: number): void {
   const q = Quaternion.FromEulerAngles(0, Math.atan2(dx, dz), 0);
   a.node.rotationQuaternion = Quaternion.Slerp(a.node.rotationQuaternion ?? q, q, Math.min(1, dt * 7));
 }
-/** Ease the cast into the staged shape: players face the way they jog, run the run clip and bob like
- *  the beat player does, then settle back into the staged stance. The ball is never left alone: it
- *  rides at the holder's feet, a loose ball is jogged over and picked up, and once the shape settles
- *  the holder takes the next action — he plays the ball to the taker (C). A jammed receiver plays it
- *  back the way it came: the lofted back-pass to the playmaker who sent the original ball. */
+/** Ease the cast into the staged shape while the receiver keeps the ball into the next action. */
 function repoStep(dt: number): void {
   const r = repo!; r.elapsed += dt;
   const feet = (id: string): Vector3 => { const n = actors[id].node.position, f = actors[id].node.rotationQuaternion, fw = new Vector3(0, 0, 1); fw.rotateByQuaternionToRef(f ?? Quaternion.Identity(), fw); return new Vector3(n.x + fw.x * 0.9, 0.22, n.z + fw.z * 0.9); };
@@ -270,19 +243,25 @@ function repoStep(dt: number): void {
     const want = !moving ? 'idle' : far / Math.max(0.4, r.dur) > 4.5 ? 'run' : far / Math.max(0.4, r.dur) > 1.9 ? 'jog' : 'walk';
     if (want !== r.clip[id]) { r.clip[id] = want; ac.remy?.play(want); }
   }
-  // the ball journey: glued to whoever holds it; the holder takes the next action PROMPTLY — within a
-  // second of first touching the ball he plays his pass to the taker (which homes onto the taker's live
-  // spot while he finishes the jog). A jammed receiver plays the lofted back-pass instead.
+  // The receiving player remains the next turn's carrier. Only a jammed/drawn play returns it to the sender.
   if (r.holder) {
-    if (!r.leg && r.holder !== 'C' && r.elapsed >= r.heldAt + 0.55) {
-      const to = feet('C'), dist = Vector3.Distance(ball.position, to);
-      r.leg = { from: ball.position.clone(), t: 0, dur: Math.min(1.05, Math.max(0.4, dist / (r.jam ? 7.5 : 9.5))), arc: r.jam ? 0.5 : 0.14 };
+    const senderId = r.jam && r.returnTo ? Object.keys(actors).find(id => actors[id] === r.returnTo) : undefined;
+    if (!r.leg && r.holder === 'C' && senderId && senderId !== 'C' && r.elapsed >= r.heldAt + 0.55) {
+      const to = feet(senderId), dist = Vector3.Distance(ball.position, to);
+      r.leg = { from: ball.position.clone(), t: 0, dur: Math.min(1.05, Math.max(0.4, dist / 7.5)), arc: 0.5, toActor: senderId };
       actors[r.holder].remy?.play('pass', { loop: false, speed: 1.5 }); // the kick: distribute, or the jam back-pass
     }
     if (r.leg) {
-      const L = r.leg; L.t += dt; const k = Math.min(1, L.t / L.dur), e = k * k * (3 - 2 * k), to = feet('C');
+      const L = r.leg; L.t += dt; const k = Math.min(1, L.t / L.dur), e = k * k * (3 - 2 * k), to = feet(L.toActor ?? 'C');
       ball.position.set(L.from.x + (to.x - L.from.x) * e, 0.22 + L.arc * 4 * k * (1 - k), L.from.z + (to.z - L.from.z) * e);
-      if (k >= 1) { r.holder = 'C'; r.leg = null; }
+      if (k >= 1) {
+        if (L.toActor && L.toActor !== 'C') {
+          promoteToCarrier(L.toActor);
+          for (const id of Object.keys(r.to)) { r.from[id] = actors[id].node.position.clone(); r.lag[id] = r.elapsed; }
+          r.holder = 'C'; r.jam = false; r.returnTo = null;
+        }
+        r.leg = null;
+      }
     } else ball.position.copyFrom(feet(r.holder)); // dribbling: the ball rides at his feet
   }
   if (r.elapsed >= r.dur && !r.leg && !r.collect) repo = null;
@@ -301,10 +280,9 @@ function begin(name: Phase['name']): void {
     // centre, everything else continues from where the last beat actually left the ball
     const wasKickoff = kickoff; kickoff = false; rollIn = wasKickoff;
     stage = computeStage(state, wasKickoff); stagedKickoff = wasKickoff;
-    computeTargets(); // which teammate each read badge hangs over, for this staged turn
     ring.progress(null); you = null; tl = null; player = null; pending = null;
     if (!repo) restage(state, !wasKickoff); // a real restart stages instantly; on continuity turns the jog is already running from the reset phase
-    hud.reveal(false); hud.stamp(false); hud.gain(false); hud.enable(false); hud.timer(null); Object.values(pathSets).forEach(p => { p.setTransform(stage); p.show(false); }); satTarget = 0; stampShown = gainShown = false;
+    hud.reveal(false); hud.stamp(false); hud.gain(false); hud.enable(false); hud.timer(null); satTarget = 0; stampShown = gainShown = false;
     if (wasKickoff) rollFrom.set(0, 0.22, 0); // a real kick-off: the ball starts ON the centre spot
     else { const sits = stageSituation(L, stage); rollFrom.set(sits.ballStart[0], 0.22, sits.ballStart[1]); }
     const cA = stageSituation(L, stage, stagedKickoff).actors.C.at; rollTarget = new Vector3(cA[0] + (stage.mirror ? -0.9 : 0.9), 0.22, cA[1]); // the ball settles 0.9 m in front of the carrier's chest, on the side he attacks
@@ -318,12 +296,12 @@ function begin(name: Phase['name']): void {
   if (name === 'freeze') { rig.set(mine ? 'behind_carrier' : 'behind_defender', !mine); hud.caption(mine ? 'YOU HAVE THE BALL' : 'THEY ARE COMING', '', clubOf(state.possession)); satTarget = -40; }
   if (name === 'commit') {
     const o = readsFor(state, THEM); if (!chainMatch) opp = forced && o.includes(forced) ? forced : oppRead(state); rig.set(mine ? 'commit_creep' : 'commit_defend2', !mine);
-    pathSets[key()].show(true, dockReads()); hud.enable(true); hud.prompt(mine ? 'Pick your read' : 'Read their move'); satTarget = -10;
+    hud.enable(true); hud.prompt(mine ? 'Pick your read' : 'Read their move'); satTarget = -10;
   }
   if (name === 'lock') { rig.punch(0.04); hud.timer(null); ring.progress(null); }
-  if (name === 'reveal') { const rr = pending!.result, winner = rr.base === 'neutral' ? 'even' : ((rr.base === 'win' ? rr.carrier : other(rr.carrier)) === YOU ? 'you' : 'them'); hud.reveal(true, you!, opp, winner as 'you' | 'them' | 'even'); hud.caption('THE BLUFF IS CALLED', '', 'you', 1000); hold = timing.hitstopReveal; satTarget = 0; crowd.setMood(0.8); }
+  if (name === 'reveal') { const rr = pending!.result, winner = rr.base === 'neutral' ? 'even' : ((rr.base === 'win' ? rr.carrier : other(rr.carrier)) === YOU ? 'you' : 'them'); hud.reveal(true, you!, opp, winner as 'you' | 'them' | 'even'); hud.caption('READS REVEALED', '', 'you', 1000); hold = timing.hitstopReveal; satTarget = 0; crowd.setMood(0.8); }
   if (name === 'consequence') {
-    hud.reveal(false); Object.values(pathSets).forEach(p => p.show(false)); const b = tl!.beat; hud.caption(b.caption, b.tone, clubOf(pending!.result.carrier), b.dur * 1000 - 300);
+    hud.reveal(false); const b = tl!.beat; hud.caption(b.caption, b.tone, clubOf(pending!.result.carrier), b.dur * 1000 - 300);
     player = new BeatPlayer(actors, ball, b, { punch: a => rig.punch(a), wipe: () => hud.wipe(), hitstop: () => {}, shot: s => rig.set(s, tl!.stage.mirror) }, stageSituation(tl!.layout, tl!.stage, stagedKickoff).actors);
   }
   if (name === 'replay') {
@@ -336,10 +314,17 @@ function begin(name: Phase['name']): void {
     const r = pending!.result; ballEnd = ball.position.clone(); // where this play actually died: the next situation stages from here
     // who the play left holding the ball, and whether he was jammed: the receiver of a dead pass with
     // no chance plays the back-pass to the sender instead of distributing forward
-    const seg = tl!.beat.ball[tl!.beat.ball.length - 1];
-    handoff = r.goal || r.halfTime ? null : { holder: (seg.carry ?? seg.toActor ?? null) as string | null, jam: ['KEEP_MIDFIELD', 'WASTED', 'SURVIVED'].includes(r.outcome) };
+    const segments = tl!.beat.ball, seg = [...segments].reverse().find(x => x.carry || x.toActor) ?? segments.at(-1);
+    const senderId = [...segments].reverse().find(x => x.fromActor)?.fromActor ?? 'C';
+    const jam = r.base === 'neutral' || ['KEEP_MIDFIELD', 'WASTED', 'SURVIVED'].includes(r.outcome);
+    handoff = r.goal || r.halfTime ? null : {
+      holder: seg?.carry ?? seg?.toActor ?? null,
+      sender: actors[senderId] ?? actors.C,
+      previous: r.carrier,
+      jam,
+    };
     logTurn(r); state = pending!.next; minute = r.minute; kickoff = r.goal || r.halfTime; stagedKickoff = kickoff; stage = computeStage(state, kickoff); // a goal or half-time is a real restart, everything else carries on
-    hud.fade(!r.fullTime); faded = false; restaged = false; rig.set('wide_broadcast', stage.mirror); player = null; // the beat is over: the carrier faces the resting ball again
+    restaged = false; rig.set('wide_broadcast', stage.mirror); player = null;
     if (r.goal || r.halfTime) restartWide = true; // a restart deserves the establishing view once
     hud.momentum(state.teams[YOU].momentum); setIntel(); setScore();
     if (r.fullTime) {
@@ -357,7 +342,7 @@ function begin(name: Phase['name']): void {
 const REPLAY_SPEED = 0.8; let skipReplay = false;
 function pick(r: Read): void {
   if (phase.name !== 'commit') return; const mine = readsFor(state, YOU); if (!mine.includes(r)) r = safeRead(state, YOU);
-  you = r; sfx.pick(); hud.lock(r); pathSets[key()].choose(r); emitTurn(r);
+  you = r; sfx.pick(); hud.lock(r); emitTurn(r);
   if (chainMatch) { // the bot's read and the roll only exist after commit and reveal, so the lock animation covers the round trip
     const mine2 = r; pending = null; tl = null; begin('lock');
     chainMatch.turn(READ_IDX[mine2]).then(({ awayRead, roll10, zoneBit }) => {
@@ -381,7 +366,7 @@ let trailOn = false; const lastBall = ball.position.clone(); trail.on(false);
 const FAST = Math.max(1, Math.min(8, Number(q.get('fast') ?? 1) || 1)); // dev only: ?fast=4 runs the match clock 4x for tests
 function update(dt: number): void {
   dt *= FAST;
-  sat += (satTarget - sat) * Math.min(1, dt * 6); cc.globalSaturation = sat; Object.values(pathSets).forEach(p => p.update(dt));
+  sat += (satTarget - sat) * Math.min(1, dt * 6); cc.globalSaturation = sat;
   { const live = !ended && ['freeze', 'commit', 'lock', 'reveal'].includes(phase.name); ring.follow(live ? (youCarry() ? actors.C : actors.dC).node.position : null); }
   { const sp = dt > 0 ? Vector3.Distance(ball.position, lastBall) / dt : 0, fly = !ended && (phase.name === 'consequence' || phase.name === 'replay') && sp > 9; lastBall.copyFrom(ball.position); if (fly !== trailOn) { trailOn = fly; trail.on(fly); } }
   if (ended) return;
@@ -396,7 +381,7 @@ function update(dt: number): void {
     const done = player.update(dt), b = tl.beat;
     if (!stampShown && player.t >= b.stampAt) {
       stampShown = true; crowd.setMood(b.mood);
-      if (tl.goal) { hud.flash(); crowd.setMood(1); sfx.goal(pending!.result.carrier === YOU); if (pending!.result.carrier === YOU) hud.burst(true); hud.scoreboard(pending!.next.score.home, pending!.next.score.away, `${pending!.result.minute}'`); hud.moment(true, { club: clubOf(pending!.result.carrier), minute: `${pending!.result.minute}'`, score: `${pending!.next.score.home} – ${pending!.next.score.away}`, verdict: 'you' }); }
+      if (tl.goal) { crowd.setMood(1); sfx.goal(pending!.result.carrier === YOU); hud.burst(true); hud.scoreboard(pending!.next.score.home, pending!.next.score.away, `${pending!.result.minute}'`); hud.moment(true, { club: clubOf(pending!.result.carrier), minute: `${pending!.result.minute}'`, score: `${pending!.next.score.home} – ${pending!.next.score.away}`, verdict: 'you' }); }
       else { if (b.tone !== 'same') sfx.duel(b.tone === 'win'); }
       if (!tl.goal) hud.stamp(true, b.tone, b.stamp, b.stampSub, toScreen(actors.C.node.position.add(new Vector3(0, 2.6, 0))));
     }
@@ -404,7 +389,7 @@ function update(dt: number): void {
     if (done && p.t >= p.dur) begin(tl.goal ? 'replay' : 'reset');
     return;
   }
-  if (p.name === 'reset') { if (p.t > 0.2 && !restaged) { restaged = true; restage(state, !kickoff); hud.stamp(false); hud.gain(false); hud.moment(false); } if (p.t > 0.3 && !faded) { faded = true; hud.fade(false); } }
+  if (p.name === 'reset' && p.t > 0.2 && !restaged) { restaged = true; restage(state, !kickoff); hud.stamp(false); hud.gain(false); hud.moment(false); }
   if (p.t >= p.dur && !ended) {
     const order: Phase['name'][] = ['broadcast', 'freeze', 'commit', 'lock', 'reveal', 'consequence', 'reset'];
     if (p.name === 'commit') { pick(safeRead(state, YOU)); return; }
@@ -419,6 +404,6 @@ begin('broadcast');
 if (!embedded) track('match_started', { mode: modeName(), scenario: sc?.slug ?? '', opponent: CLUBS.them.code, formation: sc?.formation ?? (formation ?? '4-3-3') });
 if (!manual) app.frameHooks.push(update);
 const step = (s: number) => { for (let t = 0; t < s - 1e-9; t += 1 / 30) { update(1 / 30); rig.update(1 / 30); crowd.update(1 / 30); } };
-(window as unknown as Record<string, unknown>).__zap = { app, match: { state: () => ({ phase: phase.name, t: +phase.t.toFixed(2), dur: phase.dur, turn: state.turn, possession: state.possession, mp: state.phase, score: state.score, minute, you, opp, outcome: tl?.outcome, ended }), advance: step, pick, setOpp: (o: Read | null) => (forced = o), auto: (a: Read | null) => (auto = a), tl: () => tl, getState: () => state, dbg: () => ({ repo: repo ? { holder: repo.holder, collect: repo.collect, elapsed: +repo.elapsed.toFixed(2), dur: +repo.dur.toFixed(2), leg: !!repo.leg, jam: repo.jam } : null, handoff, stage, ballEnd: ballEnd ? [Math.round(ballEnd.x), Math.round(ballEnd.z)] : null }), targets: () => readTargets }, debug: { actors: () => actors, ball: () => ball.position.clone(), v3: Vector3, screenOf: (p: Vector3) => { const eng = app.engine, cam = scene.activeCamera!, w = eng.getRenderWidth(), h = eng.getRenderHeight(), v = Vector3.Project(p, Matrix.Identity(), scene.getTransformMatrix(), cam.viewport.toGlobal(w, h)); return { x: v.x / w, y: v.y / h }; } } };
+(window as unknown as Record<string, unknown>).__zap = { app, match: { state: () => ({ phase: phase.name, t: +phase.t.toFixed(2), dur: phase.dur, turn: state.turn, possession: state.possession, mp: state.phase, score: state.score, minute, you, opp, outcome: tl?.outcome, ended }), advance: step, pick, setOpp: (o: Read | null) => (forced = o), auto: (a: Read | null) => (auto = a), tl: () => tl, getState: () => state, dbg: () => ({ repo: repo ? { holder: repo.holder, collect: repo.collect, elapsed: +repo.elapsed.toFixed(2), dur: +repo.dur.toFixed(2), leg: !!repo.leg, jam: repo.jam } : null, handoff, stage, ballEnd: ballEnd ? [Math.round(ballEnd.x), Math.round(ballEnd.z)] : null }) }, debug: { actors: () => actors, ball: () => ball.position.clone(), v3: Vector3, screenOf: (p: Vector3) => { const eng = app.engine, cam = scene.activeCamera!, w = eng.getRenderWidth(), h = eng.getRenderHeight(), v = Vector3.Project(p, Matrix.Identity(), scene.getTransformMatrix(), cam.viewport.toGlobal(w, h)); return { x: v.x / w, y: v.y / h }; } } };
 loading.classList.add('done');
 if (embedded) window.parent.postMessage({ zap: 'ready' }, location.origin);

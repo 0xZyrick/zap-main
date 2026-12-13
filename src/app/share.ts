@@ -124,14 +124,24 @@ export async function drawMatchCard(d: MatchCardData): Promise<HTMLCanvasElement
   return cv;
 }
 /** Share the match card: the device share sheet with the picture and the /vs link when possible. */
-export async function shareMatchCard(d: MatchCardData, message: string): Promise<void> {
+export async function shareMatchCard(d: MatchCardData, message: string, prepared?: { canvas: HTMLCanvasElement; file: File }): Promise<void> {
   try {
-    const cv = await drawMatchCard(d), blob = await new Promise<Blob | null>(r => cv.toBlob(r, 'image/png'));
+    const cv = prepared?.canvas ?? await drawMatchCard(d), blob = prepared?.file ?? await new Promise<Blob | null>(r => cv.toBlob(r, 'image/png'));
     if (!blob) throw new Error('no image');
-    const url = shareUrl(d), file = new File([blob], 'zap-match-report.png', { type: 'image/png' });
+    const url = shareUrl(d), file = prepared?.file ?? new File([blob], 'zap-match-report.png', { type: 'image/png' });
     if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text: `${message} ${url}` }).catch(async e => { if ((e as Error).name === 'AbortError') throw e; await navigator.share({ text: `${message} ${url}` }); }); return; }
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'zap-match-report.png'; a.click(); window.setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     await copyLink(url, 'Card saved. Link copied — drop it anywhere');
+  } catch (e) { if ((e as Error).name !== 'AbortError') toast('Could not make the card'); }
+}
+/** Download the match-report image without opening the device share sheet. */
+export async function downloadMatchCard(d: MatchCardData, prepared?: { canvas: HTMLCanvasElement; file: File }): Promise<void> {
+  try {
+    const cv = prepared?.canvas ?? await drawMatchCard(d), blob = prepared?.file ?? await new Promise<Blob | null>(r => cv.toBlob(r, 'image/png'));
+    if (!blob) throw new Error('no image');
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = 'zap-match-report.png'; a.click(); window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+    toast('Match report card downloaded');
   } catch (e) { if ((e as Error).name !== 'AbortError') toast('Could not make the card'); }
 }
 /** Clipboard with a fallback (the old share flow never copied the link at all — this is the fix). */

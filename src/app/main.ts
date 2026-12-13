@@ -3,7 +3,7 @@ import { pitchFull, trophy } from '../kit/art';
 import { ECOSYSTEMS, clubById, opponentKit, type LeagueClub } from '../data/ecosystems';
 import { ROUNDS, commentary, opponentOf, ordinal, playRound, positionOf, schedule, table, type Row } from '../league/season';
 import { initAudio, refreshAudio, setInMatch } from './audio';
-import { shareCard, shareMatchCard, copyLink, shareUrl, type CardData, type MatchCardData } from './share';
+import { shareCard, shareMatchCard, drawMatchCard, downloadMatchCard, copyLink, shareUrl, type CardData, type MatchCardData } from './share';
 import { FORMATIONS } from '../rules2/formations';
 import type { FormationId } from '../rules2/types';
 import { compareReads } from '../hud/compare';
@@ -170,7 +170,7 @@ function home(): string {
       </div>
       <div class="perf"><i></i><i></i></div>
       <footer class="tx-paper"><div class="fx-info"><b>${over ? `You finished ${ordinal(pos)}` : round() ? `${ordinal(pos)} · ${mine.pts} pts` : 'Opening day'}</b><span>${over ? `Champions: ${champ.name}` : `${s.form} · ${FORMATIONS[s.form].identity}`}</span></div>
-        <button class="btn play" data-a="${over ? 'summary' : 'next'}">${over ? 'Season card' : 'Play match'}</button></footer>
+        <div class="fixture-actions"><button class="btn ghost" data-a="daily">Challenge board</button><button class="btn play" data-a="${over ? 'summary' : 'next'}">${over ? 'Season card' : 'Play match'}</button></div></footer>
     </article>
   </section>
   <div class="side-col">
@@ -206,7 +206,7 @@ function play(): string {
     return `<li class="${r === played ? 'cur' : ''}"><div class="fxl"><em>${two(r + 1)}</em>${crest(asOpp(e), 34)}<div><strong>${e.name}</strong><small>${e.identity}</small></div>${right}</div>${others ? `<div class="others">${others}</div>` : ''}</li>`;
   }).join('');
   return `<div class="h2">Season ${seasonNo()} fixtures <small>${played} of ${ROUNDS} played</small></div><ol class="fixtures">${rows}</ol>
-  <div class="h2">Other modes</div><div class="modes two"><button class="mode" data-a="soon" data-m="Multiplayer">${icon('people')}<span class="t">Multiplayer</span><span class="soon">Soon</span></button><button class="mode" data-a="soon" data-m="Spectator">${icon('eye')}<span class="t">Spectator</span><span class="soon">Soon</span></button></div>`;
+  <div class="h2">More ways to play</div><div class="modes"><button class="mode live" data-a="daily">${icon('star')}<span class="t">Challenge board</span><span class="s">Short tactical scenarios. No season required.</span></button><button class="mode" data-a="soon" data-m="Multiplayer">${icon('people')}<span class="t">Multiplayer</span><span class="soon">Soon</span></button><button class="mode" data-a="soon" data-m="Spectator">${icon('eye')}<span class="t">Spectator</span><span class="soon">Soon</span></button></div>`;
 }
 
 function club(): string {
@@ -255,7 +255,7 @@ function paintFormation(animate = true): void {
   const near = (a: number, lo: number, hi: number) => sp.slice(lo, hi).map((p, j) => ({ p, d: Math.abs(p.x - sp[a].x), j: lo + j })).sort((u, v) => u.d - v.d).slice(0, 2);
   const [d, m, a] = COUNTS[s.form], bounds = [[0, 1], [1, 1 + d], [1 + d, 1 + d + m], [1 + d + m, 11]];
   const links: string[] = [];
-  for (let r = 0; r < 3; r++) for (let i = bounds[r][0]; i < bounds[r][1]; i++) for (const n of near(i, bounds[r + 1][0], bounds[r + 1][1]).slice(0, r === 0 ? 3 : 2)) links.push(`<path d="M${sp[i].x} ${sp[i].y - 3.2}L${sp[n.j].x} ${sp[n.j].y + 3.4}" stroke="#fff" stroke-width=".2" stroke-dasharray="1.2 1" opacity=".16" stroke-linecap="round"/>`); // faint web: the jersey nodes must pop, not the lines
+  for (let r = 0; r < 3; r++) for (let i = bounds[r][0]; i < bounds[r][1]; i++) for (const n of near(i, bounds[r + 1][0], bounds[r + 1][1]).slice(0, r === 0 ? 3 : 2)) links.push(`<path d="M${sp[i].x} ${sp[i].y - 3.2}L${sp[n.j].x} ${sp[n.j].y + 3.4}" stroke="#fff" stroke-width=".2" stroke-dasharray="1.2 1" opacity=".06" stroke-linecap="round"/>`); // faint web: the jersey nodes must pop, not the lines
   void a; svg.querySelector('#links')!.innerHTML = links.join('');
   const fi = document.getElementById('fi'), fc = document.getElementById('fc'); if (fi) fi.textContent = `${s.form} · ${F.identity}`;
   if (fc) fc.innerHTML = [...new Set([...F.mid, ...F.att, ...F.def])].map(r => `<b>${readName(r)}</b>`).join('');
@@ -476,6 +476,25 @@ function showSummary(): void {
 
 /* ---------- sheets ---------- */
 function sheet(html: string): HTMLElement { document.querySelector('.sheet')?.remove(); const d = document.createElement('div'); d.className = 'sheet'; d.innerHTML = `<div class="in">${html}</div>`; root.appendChild(d); return d; }
+async function showMatchCardPreview(d: MatchCardData, message: string, where: 'result' | 'hub'): Promise<void> {
+  const s = sheet(`<h2>Your match card</h2><p>Review it before you share or download.</p><div class="match-card-preview" id="match-card-preview"><span>Preparing your card…</span></div><div class="match-card-actions"><button class="btn" id="share-match-card" disabled>Share card</button><button class="btn ghost" id="download-match-card" disabled>Download card</button><button class="btn ghost" id="close-match-card">Close</button></div>`);
+  s.classList.add('match-card-sheet');
+  s.querySelector('#close-match-card')!.addEventListener('click', () => s.remove());
+  const preview = s.querySelector<HTMLElement>('#match-card-preview')!, share = s.querySelector<HTMLButtonElement>('#share-match-card')!, download = s.querySelector<HTMLButtonElement>('#download-match-card')!;
+  try {
+    const canvas = await drawMatchCard(d), blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) throw new Error('Could not render the match card image');
+    const file = new File([blob], 'zap-match-report.png', { type: 'image/png' });
+    canvas.className = 'match-card-image'; canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', `${d.headline}: ${d.club.name} ${d.you}, ${d.opp.name} ${d.them}`);
+    preview.replaceChildren(canvas);
+    share.disabled = false; download.disabled = false;
+    share.addEventListener('click', () => { track('share_clicked', { where, kind: 'image' }); void shareMatchCard(d, message, { canvas, file }); });
+    download.addEventListener('click', () => { track('share_clicked', { where, kind: 'download' }); void downloadMatchCard(d, { canvas, file }); });
+  } catch {
+    preview.textContent = 'Could not create the card preview. Please close this and try again.';
+    toast('Could not make the card');
+  }
+}
 /* ---------- season pass: social sign-in, wallet in the background, club pick ---------- */
 let making: Promise<void> | null = null;
 /** Create (or reopen) the Starknet wallet and remember its address. */
@@ -558,7 +577,7 @@ root.addEventListener('click', ev => {
   else if (a === 'soon') toast(`${t.dataset.m} is coming soon`);
   else if (a === 'next') go(s.formSet ? 'versus' : 'formation');
   else if (a === 'share') { if (card) void shareCard(card.data, card.text); }
-  else if (a === 'sharecard') { const d = mcard ?? hubCardFromResult(seasonResults().at(-1) ?? load().results.at(-1)); if (d) { track('share_clicked', { where: mcard ? 'result' : 'hub', kind: 'image' }); void shareMatchCard(d, d.challenge ? `I ${d.challenge.won ? 'beaten' : 'failed'} the ${d.kicker.split('•')[0].trim()} challenge on ZAP — beat this:` : `${d.club.name} ${d.you}-${d.them} ${d.opp.name}. Beat my tactics:`); } }
+  else if (a === 'sharecard') { const d = mcard ?? hubCardFromResult(seasonResults().at(-1) ?? load().results.at(-1)); if (d) void showMatchCardPreview(d, d.challenge ? `I ${d.challenge.won ? 'beaten' : 'failed'} the ${d.kicker.split('•')[0].trim()} challenge on ZAP — beat this:` : `${d.club.name} ${d.you}-${d.them} ${d.opp.name}. Beat my tactics:`, mcard ? 'result' : 'hub'); }
   else if (a === 'copylink') { const d = mcard ?? hubCardFromResult(seasonResults().at(-1) ?? load().results.at(-1)); if (d) { track('share_clicked', { where: mcard ? 'result' : 'hub', kind: 'link' }); void copyLink(shareUrl(d)); } }
   else if (a === 'daily') { track('cta_click', { where: 'hub_daily_challenge' }); location.href = '/daily'; }
   else if (a === 'summary') { leaveMatch(); go('home', false); showSummary(); }

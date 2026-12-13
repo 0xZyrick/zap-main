@@ -49,7 +49,7 @@ let seed = Number(q.get('seed') ?? 7); const rnd = () => { seed = (seed + 0x6D2B
 if (q.has('state')) { const [p, t] = (q.get('state') as string).split(',').map(Number); atkPts = p; atkTurns = t; }
 let you: string | null = null, opp = 'DRIVE', tl: Timeline | null = null, player: BeatPlayer | null = null;
 let phase: Phase & { t: number } = { name: 'broadcast', dur: TIMING.broadcast, shot: 'wide_broadcast', mood: 0.35, t: 0 };
-let hold = 0, satTarget = 0, sat = 0, stampShown = false, gainShown = false, first = true, restaged = true, resetFaded = false, stampAt = 1.3;
+let hold = 0, satTarget = 0, sat = 0, stampShown = false, gainShown = false, first = true, restaged = true, stampAt = 1.3;
 
 const hud = new MomentHud(document.getElementById('hud')!, ORDER, q.has('debug'), o => (forced = o));
 const scoreText = () => `ZAP ${goals.you} – ${goals.them} RIV`;
@@ -76,7 +76,7 @@ function begin(name: Phase['name']): void {
     player = new BeatPlayer(actors, ball, b, { punch: a => rig.punch(a), wipe: () => hud.wipe(), hitstop: () => {}, shot: s => rig.set(s) }, SIT.actors);
   }
   if (name === 'reset') {
-    hud.fade(true); resetFaded = false; restaged = false; rig.set('wide_broadcast'); history.push(opp); hud.intel(history);
+    restaged = false; rig.set('wide_broadcast'); history.push(opp); hud.intel(history);
     if (tl) {
       if (kind === 'mid') { meter = Math.abs(tl.meterAfter) >= 3 ? 0 : tl.meterAfter; hud.meter(meter); }
       else { if (tl.outcome === 'CONTINUES') { atkPts += tl.points; atkTurns += 1; } else { atkPts = 0; atkTurns = 0; } if (tl.goal) { if (kind === 'attack') goals.you++; else goals.them++; hud.score(scoreText()); } }
@@ -114,7 +114,7 @@ function update(dt: number): void {
     if (done && p.t >= p.dur) { begin('reset'); return; }
     return;
   }
-  if (p.name === 'reset') { if (p.t > 0.2 && !restaged) { restaged = true; restage(); hud.stamp(false); hud.gain(false); } if (p.t > 0.3 && !resetFaded) { resetFaded = true; hud.fade(false); } }
+  if (p.name === 'reset' && p.t > 0.2 && !restaged) { restaged = true; restage(); hud.stamp(false); hud.gain(false); }
   if (p.t >= p.dur) {
     const order: Phase['name'][] = ['broadcast', 'freeze', 'commit', 'lock', 'reveal', 'consequence', 'reset'];
     if (p.name === 'commit') { pick(kind === 'mid' ? 'WIDE' : 'HOLD'); return; } // timeout picks the safe read

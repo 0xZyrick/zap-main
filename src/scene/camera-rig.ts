@@ -17,7 +17,7 @@ export const SHOTS = Object.fromEntries(Object.entries(shotData).filter(([k]) =>
  *  the carrier when he runs. Nothing is exempt — keepers and goal anchors already resolve mirrored. */
 const PORTRAIT_LIFT = 2.2, LANDSCAPE_LIFT = 2.4;
 /** Calmer camera: a little more smoothing time on every shot, so the rig glides instead of chasing. */
-const CALM = 1.35;
+const CALM = 1.6;
 export type Anchors = Record<string, () => Vector3>;
 
 // Critically damped spring (Unity SmoothDamp). One virtual camera, driven only by shot data.
@@ -53,7 +53,10 @@ export class CameraRig {
   }
 
   private desired(name: string): { pos: Vector3; look: Vector3; fov: number; blend: number } {
-    const s = SHOTS[name], a = this.anchors[s.anchor](), l = this.anchors[s.lookAnchor]();
+    const s = SHOTS[name], anchor = (key: string) => {
+      const p = this.anchors[key]();
+      return key === 'ball' ? new Vector3(p.x, 0.22, p.z) : p;
+    }, a = anchor(s.anchor), l = anchor(s.lookAnchor);
     const fx = this.mirror ? -1 : 1;
     let off = new Vector3(s.offset[0] * fx, s.offset[1], s.offset[2]);
     if (s.orbit) {

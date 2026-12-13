@@ -12,6 +12,14 @@ const { you: YOU, them: THEM } = resolveClubs();
 const lum = (h: string) => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return 0.299 * r + 0.587 * g + 0.114 * b; };
 /** Light club colours get dark type and a dark crest outline so they stay readable on their own colour. */
 const ink = (h: string) => (lum(h) > 150 ? '#0B1428' : '#FFFFFF'), crest = (c: Club, size: number) => rawCrest(lum(c.color) > 200 ? { ...c, color: '#0B1428' } : c, size);
+const READ_UI: Record<string, { label: string; tag: string; icon: string }> = {
+  LONG: { label: 'Long', tag: 'Direct', icon: '<path d="M5 19 19 5M8 5h11v11"/>' },
+  DRIVE: { label: 'Drive', tag: 'Forward', icon: '<path d="M12 20V4m-7 7 7-7 7 7"/>' },
+  WIDE: { label: 'Wide', tag: 'Space', icon: '<path d="M4 12h16m-7-7 7 7-7 7"/>' },
+  COVER: { label: 'Cover', tag: 'Protect', icon: '<path d="M12 3 20 6v5c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6z"/>' },
+  PRESS: { label: 'Press', tag: 'Close', icon: '<path d="M4 12h16m-7-7 7 7-7 7M4 6l6 6-6 6"/>' },
+  DROP: { label: 'Drop', tag: 'Recover', icon: '<path d="M12 4v16m-7-7 7 7 7-7"/>' },
+};
 
 /** Matchday Print HUD. Same public calls as before, new look: scorebug, field strip, last-three tray, play cards, reveal flip, tag, plate, goal moment. */
 export class MomentHud {
@@ -43,20 +51,20 @@ export class MomentHud {
       <div class="plate" id="plate"></div><div class="moment" id="moment"></div>
       <div class="timer" id="timer"><div class="tcol"><span class="kicker" id="tprompt">Pick your read</span><div class="bar"><i id="timerFill"></i></div></div><b id="timerNum">5</b></div>
       <footer class="cards" id="reads"></footer>
-      <div class="flash" id="flash"></div><div class="burst" id="burst"></div>
+      <div class="burst" id="burst"></div>
       <div class="replay" id="replay"><i class="bar t"></i><i class="bar b"></i><div class="rtag" id="rtag"></div><button class="skip" id="skip">Skip</button></div>
-      <button class="endbtn" id="endbtn" title="Simulate the rest of the match. The remaining turns are played out instantly (your picks are made at random), so a lead cannot be banked by leaving early. The full-time score still counts for the league.">Sim to end</button>
-      <div class="fade" id="fade"></div><div class="banner" id="banner"></div>
+      <button class="endbtn" id="endbtn" aria-label="Simulate the rest of the match" title="Simulate the rest of the match. The remaining turns are played out instantly (your picks are made at random), so a lead cannot be banked by leaving early. The full-time score still counts for the league."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v14l9-7zM12 5v14l9-7z" fill="currentColor"/></svg><span>Sim to end</span></button>
+      <div class="banner" id="banner"></div>
     </div>`;
     root.querySelectorAll<HTMLElement>('[id]').forEach(e => (this.$[e.id] = e));
     root.querySelectorAll<HTMLButtonElement>('.debug button').forEach(b => b.addEventListener('click', () => { root.querySelectorAll('.debug button').forEach(x => x.classList.remove('on')); b.classList.add('on'); onOpp(b.dataset.o === 'AUTO' ? null : b.dataset.o!); }));
     window.addEventListener('keydown', e => { const k = this.btns[Number(e.key) - 1]?.dataset.r; if (k && !this.btns[Number(e.key) - 1].disabled) this.onPick(k); });
-    let armed = 0; const eb = this.$.endbtn; eb.addEventListener('click', () => { if (!armed) { eb.textContent = 'Tap again to sim the rest'; eb.classList.add('arm'); armed = window.setTimeout(() => { armed = 0; eb.textContent = 'Sim to end'; eb.classList.remove('arm'); }, 2500); return; } window.clearTimeout(armed); this.onEnd(); });
+    let armed = 0; const eb = this.$.endbtn; eb.addEventListener('click', () => { if (!armed) { eb.classList.add('arm'); eb.querySelector('span')!.textContent = 'Tap again'; armed = window.setTimeout(() => { armed = 0; eb.querySelector('span')!.textContent = 'Sim to end'; eb.classList.remove('arm'); }, 2500); return; } window.clearTimeout(armed); this.onEnd(); });
     this.setReads(order); this.enable(false); this.intel([]);
   }
   setReads(order: string[]): void {
     const f = this.$.reads, def = order.some(r => DEFENCE.includes(r)); f.classList.remove('has-lock'); f.classList.toggle('def', def);
-    f.innerHTML = order.map((r, i) => `<button class="card" data-r="${r}"><span class="face ${def ? 'tx-grain' : 'tx-paper'}"><span class="band"><i></i>${def ? 'Defend' : 'Attack'}</span>${diagram(r)}<span class="txt"><span class="name">${readName(r)}</span><span class="cue">${readCue(r)}</span></span><span class="key">${i + 1}</span></span></button>`).join('');
+    f.innerHTML = order.map((r, i) => { const ui = READ_UI[r] ?? { label: readName(r), tag: readCue(r), icon: '<circle cx="12" cy="12" r="8"/>' }; return `<button class="card${r === 'DRIVE' ? ' active' : ''}" data-r="${r}" aria-label="${i + 1} ${ui.label}: ${ui.tag}" title="${readCue(r)}"><span class="key">${i + 1}</span><svg class="intent-icon" viewBox="0 0 24 24" aria-hidden="true">${ui.icon}</svg><span class="intent"><span class="name">${ui.label}</span><span class="cue">${ui.tag}</span></span></button>`; }).join('');
     this.btns = [...f.querySelectorAll<HTMLButtonElement>('.card')]; this.btns.forEach(b => {
       b.addEventListener('click', () => this.onPick(b.dataset.r!));
       b.addEventListener('mouseenter', () => this.onHover(b.dataset.r!));
@@ -65,7 +73,7 @@ export class MomentHud {
     });
   }
   enable(on: boolean): void { this.btns.forEach(b => { b.disabled = !on; if (on) b.classList.remove('locked'); }); this.$.reads.classList.remove('has-lock'); }
-  lock(r: string): void { this.btns.forEach(b => { b.disabled = true; b.classList.toggle('locked', b.dataset.r === r); }); this.$.reads.classList.add('has-lock'); }
+  lock(r: string): void { this.btns.forEach(b => { b.disabled = true; b.classList.toggle('locked', b.dataset.r === r); b.classList.toggle('active', b.dataset.r === r); }); this.$.reads.classList.add('has-lock'); }
   scoreboard(you: number, them: number, minute: string): void { this.$.sy.textContent = String(you); this.$.st.textContent = String(them); this.$.clock.textContent = minute; }
   score(t: string): void { const n = t.match(/\d+/g); if (n && n.length >= 2) { this.$.sy.textContent = n[0]; this.$.st.textContent = n[1]; } }
   minute(t: string): void { this.$.clock.textContent = t; }
@@ -120,8 +128,6 @@ export class MomentHud {
     b.innerHTML = star('big') + Array.from({ length: 6 }).map((_, i) => `<span class="sm" style="--a:${i * 60 + 30}deg">${star('')}</span>`).join('');
     void b.offsetWidth; b.className = 'burst on'; window.setTimeout(() => (b.className = 'burst'), 1300);
   }
-  /** One paper-white flash, 0.35 s: the stadium cameras going off. */
-  flash(): void { const f = this.$.flash; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
   /** Goal replay: letterbox bars, a Replay tag in the scoring club's colour, and a Skip button. */
   replay(on: boolean, club: 'you' | 'them' = 'you', onSkip: () => void = () => {}): void {
     const r = this.$.replay, c = club === 'you' ? YOU : THEM; r.classList.toggle('on', on); r.closest('.frame')?.classList.toggle('replaying', on); if (!on) return;
@@ -130,6 +136,5 @@ export class MomentHud {
   /** Post-match comparison: how often each side played each read. Solid bars in club colours. */
   static compare(you: string[], them: string[], Y: Club = YOU, T: Club = THEM): string { return compareReads(you, them, Y, T); }
   wipe(): void { const w = this.$.wipe; w.classList.remove('on'); void w.offsetWidth; w.classList.add('on'); }
-  fade(on: boolean): void { this.$.fade.classList.toggle('on', on); }
 }
 export const CLUBS = { you: YOU, them: THEM };

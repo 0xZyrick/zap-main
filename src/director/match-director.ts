@@ -18,15 +18,16 @@ type Sit = { actors: Record<string, { at: number[] }>; lanes: Record<string, { p
  *  lateral/longitudinal offset so play CONTINUES from where the last beat ended, and mirrored on the
  *  x axis when the opponent carries the ball (their attack then runs at your goal, the way the HUD,
  *  captions and defend cameras already assume). Identity = the authored centre kickoff. */
-export interface StageTransform { mirror: boolean; dx: number; dz: number }
+export interface StageTransform { mirror: boolean; dx: number; dz: number; lateralMirror?: boolean }
 export const IDENTITY: StageTransform = { mirror: false, dx: 0, dz: 0 };
 /** Points this close to the attacked goal line are goal-anchored: they keep their authored spot
  *  (after mirroring) so shots, dives and goals land in the real goal frame at both ends of the pitch. */
 const GOAL_X = 48;
 export function stagePoint(p: V2, s: StageTransform): V2 {
   const x = s.mirror ? -p[0] : p[0];
-  if (Math.abs(p[0]) > GOAL_X) return [x, p[1]];
-  return [x + s.dx, p[1] + s.dz];
+  const z = s.lateralMirror ? -p[1] : p[1];
+  if (Math.abs(p[0]) > GOAL_X) return [x, z];
+  return [x + s.dx, z + s.dz];
 }
 const EXTRAS = extrasRaw as unknown as Record<Layout, Record<string, { at: number[]; face: number }>>;
 export interface StagedSit { actors: Record<string, { team: string; at: V2; face: number }>; lanes: Record<string, { points: V2[] }>; defLanes: Record<string, { points: V2[] }>; ballStart: V2 }
@@ -46,7 +47,8 @@ function kickoffSpot(id: string, world: V2, s: StageTransform): V2 {
 }
 /** Inverse of stagePoint for the field zone (|x| <= 48): the template coordinate that stages to `w`. */
 function unstage(w: V2, s: StageTransform): V2 {
-  return [s.mirror ? -(w[0] - s.dx) : w[0] - s.dx, w[1] - s.dz];
+  const x = s.mirror ? -(w[0] - s.dx) : w[0] - s.dx, z = s.lateralMirror ? -(w[1] - s.dz) : w[1] - s.dz;
+  return [x, z];
 }
 /** The authored situation placed on the pitch for this turn: cast + extras moved by the stage transform,
  *  faces flipped when mirrored, keepers pinned to their goals, lanes and ball start following the play. */
@@ -62,7 +64,7 @@ export function stageSituation(layout: Layout, s: StageTransform, kickoff = fals
   for (const [id, a] of Object.entries(EXTRAS[layout])) if (!out[id]) { const raw = stagePoint(a.at as V2, s), keeper = id === 'hK' || id === 'K'; out[id] = { team: 'extra', at: keeper ? [a.at[0], a.at[1]] : onPitch(kickoff ? kickoffSpot(id, raw, s) : raw), face: keeper ? a.face : a.face * (s.mirror ? -1 : 1) }; }
   const lanes = (what: Record<string, { points: number[][] }>) => Object.fromEntries(Object.entries(what).map(([r, l]) => [r, { points: (l.points as V2[]).map(p => stagePoint(p, s)) }]));
   const c = sit.actors.C.at, rel = [sit.ballStart[0] - c[0], sit.ballStart[1] - c[1]], cW = stagePoint(c as V2, s);
-  const ballStart: V2 = [cW[0] + (s.mirror ? -rel[0] : rel[0]), cW[1] + rel[1]];
+  const ballStart: V2 = [cW[0] + (s.mirror ? -rel[0] : rel[0]), cW[1] + (s.lateralMirror ? -rel[1] : rel[1])];
   return { actors: out, lanes: lanes(sit.lanes), defLanes: lanes(sit.defLanes), ballStart };
 }
 

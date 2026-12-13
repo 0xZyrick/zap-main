@@ -65,6 +65,14 @@ describe('match director: staging (the play continues from where it went)', () =
     expect(Math.abs(last.to![0])).toBeGreaterThan(52.5); // over the line
     expect(last.to![1]).toBeCloseTo(1.8); // goal-anchored: the z offset does NOT push the shot wide of the frame
   });
+  it('wide and central paths keep their side of the pitch when play switches flanks', () => {
+    const r = all.find(x => x.r.atkRead === 'WIDE' && x.r.phase === 'MIDFIELD' && x.r.outcome === 'KEEP_MIDFIELD')!.r;
+    const right = buildMatchTurn(r, r.carrier, { mirror: false, dx: 0, dz: 14 }).beat.ball.find(b => b.to)?.to!;
+    const left = buildMatchTurn(r, r.carrier, { mirror: false, dx: 0, dz: -14, lateralMirror: true }).beat.ball.find(b => b.to)?.to!;
+    expect(right[1]).toBeGreaterThan(0);
+    expect(left[1]).toBeLessThan(0);
+    expect(left[1]).toBeCloseTo(-right[1]);
+  });
   it('mirroring attacks the other end, and the beaten keeper is your hK on his own line', () => {
     const g = all.find(x => x.r.outcome === 'GOAL')!.r, t = buildMatchTurn(g, 'home', { mirror: true, dx: 0, dz: 8 });
     const last = t.beat.ball.filter(b => !b.carry).pop()!;

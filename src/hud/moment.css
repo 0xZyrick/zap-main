@@ -100,7 +100,6 @@ svg.crest { display:block; flex:none; }
 .rcol.win { transform:translateY(-14px) scale(1.07); transition-delay:.55s; } .rcol.lose { transform:translateY(16px) scale(.96); filter:saturate(.55); transition-delay:.55s; }
 
 .wipe { position:absolute; inset:0; opacity:0; background:repeating-linear-gradient(90deg,transparent 0 14px,var(--paper) 14px 18px,transparent 18px 40px); } .wipe.on { animation:wipe .2s linear; } @keyframes wipe { 0% { opacity:0; } 30% { opacity:.5; } 100% { opacity:0; } }
-.fade { z-index:4; position:absolute; inset:0; background:var(--ink); opacity:0; transition:opacity .15s; } .fade.on { opacity:1; }
 .banner { z-index:5; position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:var(--ink); pointer-events:none; } .banner.on { display:flex; pointer-events:auto; }
 .banner .card2 { width:min(340px,86vw); background:var(--paper); color:var(--ink); border-radius:var(--r); box-shadow:var(--sh2); padding:22px; text-align:center; position:relative; }
 .banner .big { font:italic 800 52px/1 var(--display); text-transform:uppercase; } .banner .sc { font:italic 800 34px var(--display); margin:10px 0 2px; } .banner .sub { font:500 15px/1.3 var(--body); color:#4b4f57; white-space:pre-line; margin-bottom:16px; }
@@ -124,8 +123,7 @@ svg.crest { display:block; flex:none; }
 
 @media (max-width:400px) { .scorebug .club { padding:0 8px; gap:6px; } .scorebug .crest { width:26px; height:26px; } .scorebug .code { font-size:18px; } .scorebug .score { font-size:30px; } .scorebug .clock { width:58px; font-size:20px; } }
 
-/* ---- Pass 6: goal replay, burst, flash, post-match compare (solid fills, no glow) ---- */
-.flash { z-index:3; position:absolute; inset:0; background:var(--paper); opacity:0; pointer-events:none; } .flash.on { animation:flashf .35s ease-out; } @keyframes flashf { 0% { opacity:.75; } 100% { opacity:0; } }
+/* ---- Pass 6: goal replay, burst, post-match compare (solid fills, no glow) ---- */
 .burst { z-index:3; position:absolute; left:50%; top:34%; width:0; height:0; pointer-events:none; display:none; color:var(--gold); } .burst.on { display:block; }
 .burst .big { position:absolute; width:150px; height:150px; margin:-75px 0 0 -75px; animation:bigstar 1.2s var(--ease) both; }
 .burst .sm { position:absolute; left:0; top:0; width:34px; height:34px; margin:-17px 0 0 -17px; animation:smstar 1s var(--ease) both; } .burst .sm svg { width:100%; height:100%; }
@@ -259,7 +257,6 @@ html, body { color:#fff; }
 .banner { background:linear-gradient(rgba(11,20,40,.8),rgba(11,20,40,.95)),url(/art/stadium-blue.jpg) center/cover; }
 .banner .go { background:var(--lime); color:var(--ink); clip-path:var(--cut); box-shadow:none; }
 .banner .card2 { border-top:4px solid var(--lime); }
-.fade { background:var(--ink); } .flash { background:#fff; }
 .replay .bar { background:var(--ink); } .replay .skip { background:var(--lime); color:var(--ink); clip-path:var(--cut); box-shadow:none; }
 .replay .rtag { background:var(--ink); border-left:4px solid var(--c); }
 .debug button { background:var(--ink2); color:#fff; } .debug button.on { background:var(--lime); color:var(--ink); }
@@ -293,7 +290,6 @@ html, body { color:#fff; }
 .moment .big { position:relative; } .moment .g { display:inline-block; align-self:flex-start; background:var(--lime); color:var(--ink); padding:0 16px 0 12px; font-size:46px; line-height:1.02; clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%); letter-spacing:.02em; }
 .moment .s { color:#fff; font-weight:600; margin-top:4px; } .moment .sc { position:relative; color:#fff; font-size:48px; } .moment.on { animation:goalin .45s var(--ease) both; }
 @keyframes goalin { from { opacity:0; transform:translateX(-60px) skewX(-10deg); } }
-.flash { background:radial-gradient(circle at 50% 40%,#fff,rgba(163,245,34,.55)); }
 .burst { color:var(--lime); }
 .replay .rtag { background:var(--ink); border-left:4px solid var(--lime); color:#fff; clip-path:var(--cut); padding-right:22px; } .replay .rtag span { color:var(--lime); letter-spacing:.14em; }
 .replay .bar { background:var(--ink); border-bottom:2px solid var(--lime); } .replay .bar.b { border-bottom:0; border-top:2px solid var(--lime); }
@@ -309,3 +305,66 @@ html, body { color:#fff; }
 /* Desktop: top-right, tucked under the "their last reads" tray. Never in the cards row:
    the old rule pinned bottom above the play cards and its unset `left` let it drift into the middle card. */
 @media (min-width:900px) and (min-aspect-ratio:5/4) { .endbtn { left:auto; right:5%; top:calc(5% + 80px); bottom:auto; } }
+
+/* Compact intent dock: readable choices stay directly under the clock on every screen. */
+:root { --cards:62px; --timer:30px; }
+.top { gap:6px; }
+.scorebug { height:44px; }
+.scorebug .code { font-size:20px; }
+.scorebug .score, .scorebug .club.them .score { width:34px; font-size:30px; }
+.scorebug .clock { width:52px; font-size:19px; }
+.field { height:24px; }
+.traybox { gap:2px; }
+.traylbl { font-size:9px; }
+.tray .mini { width:38px; height:38px; }
+.tray .mini svg { width:16px; height:16px; }
+.tray .mini span { font-size:9px; }
+.cards { height:var(--cards); min-height:0; bottom:max(10px,env(safe-area-inset-bottom)); gap:8px; }
+.card { position:relative; flex:1 1 0; width:auto; min-width:0; max-width:180px; height:100%; display:flex; align-items:center; justify-content:center; gap:7px; padding:6px 8px; background:rgba(11,20,40,.94); border:1px solid var(--steel); border-bottom:2px solid var(--steel); color:#fff; clip-path:var(--cut); perspective:none; }
+.card .key { display:grid; position:static; flex:none; min-width:19px; height:19px; order:-1; background:var(--steel); color:#fff; border:0; font:800 12px/19px var(--body); }
+.card .intent-icon { width:23px; height:23px; flex:none; fill:none; stroke:var(--paper); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.card .intent { display:flex; min-width:0; flex-direction:column; align-items:flex-start; line-height:1; }
+.card .name { margin:0; font:italic 800 17px/1 var(--display); color:#fff; }
+.card .cue { margin-top:3px; font:700 8px/1 var(--body); color:var(--dim); text-align:left; text-transform:uppercase; letter-spacing:.08em; }
+.card.active { border-color:var(--lime); border-bottom-color:var(--lime); background:linear-gradient(135deg,rgba(60,91,36,.94),rgba(11,20,40,.97)); }
+.card.active .key { background:var(--lime); color:var(--ink); }
+.card.active .intent-icon, .card.active .name { color:var(--lime); stroke:var(--lime); }
+.card.locked { transform:translateY(-3px); box-shadow:0 0 0 1px var(--lime); }
+.card:disabled:not(.active) { opacity:.58; }
+.timer, .timer.on { left:var(--g); right:var(--g); width:auto; transform:none; bottom:calc(var(--cards) + 18px + max(10px,env(safe-area-inset-bottom))); height:30px; gap:8px; }
+.timer .kicker { font-size:11px; white-space:nowrap; }
+.timer .bar { flex:1; }
+.timer b { width:24px; font-size:25px; }
+.endbtn { display:flex; align-items:center; justify-content:center; gap:5px; height:28px; padding:0 8px; font-size:9px; }
+.endbtn svg { width:15px; height:15px; flex:none; }
+
+@media (min-width:900px) and (min-aspect-ratio:5/4) {
+  :root { --cards:62px; --timer:30px; }
+  .scorebug { width:clamp(360px,26vw,450px); height:46px; }
+  .scorebug .club .crest { width:27px; height:27px; }
+  .scorebug .code { font-size:21px; }
+  .scorebug .score, .scorebug .club.them .score { width:38px; font-size:30px; }
+  .scorebug .clock { width:55px; font-size:19px; }
+  .fieldbox { width:145px; }
+  .field { height:23px; }
+  .mom { font-size:10px; }
+  .traybox { top:calc(5% + 2px); }
+  .traylbl { font-size:9px; }
+  .tray .mini { width:38px; height:38px; }
+  .cards { bottom:4%; height:var(--cards); gap:12px; }
+  .card { width:clamp(145px,13vw,190px); flex:none; max-width:none; }
+  .card .key { display:grid; top:auto; right:auto; min-width:20px; height:20px; font-size:12px; line-height:20px; }
+  .timer, .timer.on { left:50%; right:auto; width:min(520px,46vw); transform:translateX(-50%); top:auto; bottom:calc(4% + var(--cards) + 12px); height:28px; padding:0; background:none; border:0; flex-direction:row; }
+  .timer .kicker { font-size:12px; }
+  .timer .bar { height:7px; border:0; }
+  .timer b { width:25px; font-size:25px; }
+  .endbtn { right:5%; top:calc(5% + 58px); }
+}
+
+@media (max-width:380px) {
+  .card { gap:4px; padding:5px; }
+  .card .key { min-width:17px; height:17px; font-size:11px; line-height:17px; }
+  .card .intent-icon { width:19px; height:19px; }
+  .card .name { font-size:15px; }
+  .card .cue { font-size:7px; }
+}

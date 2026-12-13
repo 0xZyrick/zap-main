@@ -97,42 +97,17 @@ export function makeTrail(scene: Scene, ball: Mesh) {
   return { on(v: boolean) { if (v) { t.start(); } else { t.stop(); t.reset?.(); } t.setEnabled(v); } };
 }
 
-/** Player indicator, in the spirit of a sports-game "you control this player" marker: a lit disc on the grass, a slowly turning dotted ring,
- *  and a lime gauge that drains with the 5 second read clock. Three flat decals on one node, no 3D torus. */
+/** A clean, grounded lime ring marks the controlled player without covering the pitch. */
 export function makeRing(scene: Scene) {
-  const S = 5.2, LIME = '#A3F522', WHITE = '#FFFFFF';
-  const decal = (name: string, draw: (c: CanvasRenderingContext2D, r: number) => void) => {
-    const res = 256, t = new DynamicTexture(`ind_${name}`, { width: res, height: res }, scene, true); t.hasAlpha = true;
-    const paint = () => { const c = t.getContext() as unknown as CanvasRenderingContext2D; c.clearRect(0, 0, res, res); draw(c, res); t.update(); };
-    paint();
-    const m = MeshBuilder.CreateGround(`ind_${name}`, { width: S, height: S }, scene), mat = new StandardMaterial(`indMat_${name}`, scene);
-    mat.disableLighting = true; mat.emissiveTexture = t; mat.opacityTexture = t; mat.backFaceCulling = false; mat.zOffset = -3;
-    m.material = mat; m.isPickable = false; m.alwaysSelectAsActiveMesh = true; m.setEnabled(false);
-    return { m, paint };
-  };
-  const base = decal('base', (c, R) => {
-    const g = c.createRadialGradient(R / 2, R / 2, R * 0.05, R / 2, R / 2, R * 0.46); g.addColorStop(0, 'rgba(163,245,34,0.30)'); g.addColorStop(0.55, 'rgba(30,107,255,0.30)'); g.addColorStop(1, 'rgba(11,20,40,0.0)');
-    c.fillStyle = g; c.beginPath(); c.arc(R / 2, R / 2, R * 0.46, 0, 7); c.fill();
-    c.strokeStyle = WHITE; c.lineWidth = R * 0.012; c.globalAlpha = 0.9; c.beginPath(); c.arc(R / 2, R / 2, R * 0.27, 0, 7); c.stroke();
-    c.globalAlpha = 0.5; c.lineWidth = R * 0.006; c.beginPath(); c.arc(R / 2, R / 2, R * 0.19, 0, 7); c.stroke();
-  });
-  const rotor = decal('rotor', (c, R) => {
-    c.fillStyle = LIME; for (let i = 0; i < 36; i++) { const a = (i / 36) * Math.PI * 2, r = R * 0.43; c.beginPath(); c.arc(R / 2 + Math.cos(a) * r, R / 2 + Math.sin(a) * r, i % 9 === 0 ? R * 0.016 : R * 0.008, 0, 7); c.fill(); }
-    c.strokeStyle = WHITE; c.lineWidth = R * 0.008; c.globalAlpha = 0.8; for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + Math.PI / 4; c.beginPath(); c.arc(R / 2, R / 2, R * 0.36, a - 0.12, a + 0.12); c.stroke(); }
-  });
-  let frac = 1, drawn = -1;
-  const gauge = decal('gauge', (c, R) => {
-    const r = R * 0.33, a0 = -Math.PI / 2; c.globalAlpha = 1; c.lineCap = 'butt';
-    c.strokeStyle = 'rgba(104,117,138,0.55)'; c.lineWidth = R * 0.035; c.beginPath(); c.arc(R / 2, R / 2, r, 0, 7); c.stroke();
-    if (frac > 0.002) { c.strokeStyle = frac < 0.4 ? WHITE : LIME; c.lineWidth = R * 0.035; c.beginPath(); c.arc(R / 2, R / 2, r, a0, a0 + Math.PI * 2 * frac); c.stroke(); }
-  });
-  const all = [base.m, rotor.m, gauge.m]; let spin = 0;
-  scene.onBeforeRenderObservable.add(() => { spin += scene.getEngine().getDeltaTime() / 1000; rotor.m.rotation.y = spin * 0.9; });
+  const res = 256, tex = new DynamicTexture('controlledPlayerRing', { width: res, height: res }, scene, true), c = tex.getContext() as unknown as CanvasRenderingContext2D;
+  tex.hasAlpha = true; c.clearRect(0, 0, res, res); c.beginPath(); c.arc(res / 2, res / 2, res * 0.39, 0, Math.PI * 2); c.strokeStyle = '#A3F522'; c.lineWidth = 9; c.stroke(); tex.update();
+  const mesh = MeshBuilder.CreateGround('controlledPlayerRing', { width: 2.3, height: 2.3 }, scene), mat = new StandardMaterial('controlledPlayerRingMat', scene);
+  mat.disableLighting = true; mat.emissiveTexture = tex; mat.opacityTexture = tex; mat.backFaceCulling = false; mat.zOffset = -3;
+  mesh.material = mat; mesh.isPickable = false; mesh.alwaysSelectAsActiveMesh = true; mesh.setEnabled(false);
   return {
-    mesh: base.m,
-    follow(p: Vector3 | null) { all.forEach(m => m.setEnabled(!!p)); if (p) all.forEach((m, i) => m.position.set(p.x, 0.17 + i * 0.005, p.z)); },
-    /** 1 = full clock, 0 = out of time. null shows a full, calm ring. */
-    progress(f: number | null) { const v = f === null ? 1 : Math.max(0, Math.min(1, f)), k = Math.round(v * 100); if (k === drawn) return; drawn = k; frac = v; gauge.paint(); },
+    mesh,
+    follow(p: Vector3 | null) { mesh.setEnabled(!!p); if (p) mesh.position.set(p.x, 0.145, p.z); },
+    progress(_f: number | null) {},
   };
 }
 
