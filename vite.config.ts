@@ -29,6 +29,6 @@ const home: Plugin = {
 export default defineConfig({
   plugins: [home],
   server: { proxy: { '/api': 'http://localhost:8787' } },
-  build: { rollupOptions: { input: { main: 'index.html', scene: 'scene.html', moment: 'moment.html', play: 'play.html', app: 'app.html', players: 'players.html', landing: 'landing.html', vs: 'vs.html', challenge: 'challenge.html' } }, chunkSizeWarningLimit: 1500 },
+  build: { rollupOptions: { input: { scene: 'scene.html', moment: 'moment.html', play: 'play.html', app: 'app.html', players: 'players.html', landing: 'landing.html', vs: 'vs.html', challenge: 'challenge.html' } }, chunkSizeWarningLimit: 1500 },
   test: { include: ['src/**/*.test.ts'] },
 });

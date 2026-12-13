@@ -19,7 +19,7 @@ cp .env.example .env   # every value is optional — empty .env = offline demo m
 npm run dev            # game on http://localhost:5173
 ```
 
-The dev server serves the landing page at `/` and the game at `/app.html`.
+The dev server serves the landing page at `/` and the game at `/play`.
 
 Production:
 
@@ -92,12 +92,11 @@ Pick a club at sign-in and you play the season's fixtures; free play is always a
 
 | Page | What it is |
 | --- | --- |
-| `/` (`landing.html`) | Public landing page (sections, club cards, FAQ, CTA). |
-| `/app.html` | The game shell: sign-in, club pick, hub, fixtures, result cards. Embeds the match. |
+| `/` | Public landing page (sections, club cards, FAQ, CTA). |
+| `/play` | The game shell: sign-in, club pick, hub, fixtures, result cards. Embeds the match. |
 | `/play.html` | The live match view — also usable standalone with URL parameters. |
 | `/vs/[id]` (`vs.html`) | The shared match report card — renders from the link payload alone, no backend (Vercel rewrite `/vs/:id`). |
 | `/daily`, `/challenge/[slug]` (`challenge.html`) | The challenge board: today's scenario pinned on top, the full board below, one scenario per `?c=slug`. |
-| `/index.html` | The pre-3D HTML-HUD match runner from the early passes, still shipped. |
 | `/scene.html`, `/moment.html`, `/players.html`, `/kit.html` | Developer harnesses (scene test, moment replay, kit sheets). |
 
 ### Useful `play.html` parameters
@@ -118,7 +117,7 @@ Pick a club at sign-in and you play the season's fixtures; free play is always a
 `slug, title, tagline, brief, formation, opponent, pace, stars, turns, start (minute / score / possession / phase / momentum), opponentStyle (press | balanced | counter | deep-block), win (kind + label), sponsor?`.
 The engine supports it natively: `createMatch(..., { start, totalTurns })` seeds the clock from the scenario minute (`clockPlan(seed, total, startMinute)`, bit-identical to the classic plan at start 0), and `styleRead` gives the AI its scenario personality. Win conditions are judged from the full-time score alone (`judge`), so a shared link stays verifiable. Add an object to `SCENARIOS` and the board, the app shell and the share card all pick it up — no progression locks, no leaderboards, every challenge stands alone.
 
-**Challenge board** — `/daily` (and `/challenge/[slug]` on Vercel rewrites) renders the coach's clipboard: today's challenge pinned on top (rotates by day of year), the full board below. PLAY CHALLENGE hands off to `app.html?challenge=slug`, which plays the scenario with no sign-in, no league writes and no free-play meter.
+**Challenge board** — `/daily` (and `/challenge/[slug]` on Vercel rewrites) renders the coach's clipboard: today's challenge pinned on top (rotates by day of year), the full board below. PLAY CHALLENGE hands off to `/play/challenge/slug`, which plays the scenario with no sign-in, no league writes and no free-play meter.
 
 **Shareable match card + link** — every full-time card (league, free play, challenge) has **Share match card** and **Copy link**. The card is a 1080 x 1350 canvas poster (verdict headline, score, the two signals, the dare-a-friend banner); the link carries the whole result as a compact base64url payload (`src/app/share.ts` → `matchPayload`), so `/vs/[id]?d=…` renders the snapshot on any device with no backend. The hub's MATCH REPORT slot shows the compact verdict card after a match (scoreline + reads + momentum peak) or the empty-state hook with PLAY MATCH / DAILY CHALLENGE before the first one.
 
