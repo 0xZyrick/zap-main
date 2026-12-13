@@ -103,10 +103,14 @@ export async function drawMatchCard(d: MatchCardData): Promise<HTMLCanvasElement
   c.drawImage(await img(crest(d.club, 190)), 160, 560, 190, 190);
   c.drawImage(await img(crest(d.opp, 190)), 730, 560, 190, 190);
   text(`${d.you} – ${d.them}`, 540, 690, 170, '#FFFFFF');
-  const word = d.challenge ? (d.challenge.won ? 'CHALLENGE WON' : 'CHALLENGE LOST') : outcomeWord(d.you, d.them);
+  const word = d.challenge ? (d.challenge.won ? 'MISSION CERTIFIED' : 'CHALLENGE NOT CLEARED') : outcomeWord(d.you, d.them);
   font(38); const wwd = c.measureText(word).width + 56, wx = 540 - wwd / 2, wcol = d.challenge ? (d.challenge.won ? '#A3F522' : '#68758A') : d.you > d.them ? '#A3F522' : d.you < d.them ? '#68758A' : '#F1EEE4';
   c.fillStyle = wcol; c.fillRect(wx, 790, wwd, 62);
-  text(word, 540, 832, 38, wcol === '#68758A' ? '#FFFFFF' : '#0B1428', 'center');
+  if (d.challenge?.won) {
+    c.save(); c.strokeStyle = '#0B1428'; c.lineWidth = 6; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(wx + 18, 820); c.lineTo(wx + 27, 829); c.lineTo(wx + 42, 810); c.stroke(); c.restore();
+    text(word, 554, 832, 38, '#0B1428', 'center');
+  } else text(word, 540, 832, 38, wcol === '#68758A' ? '#FFFFFF' : '#0B1428', 'center');
   // the two signals
   const pct = d.readsTotal ? Math.round((d.readsWon / d.readsTotal) * 100) : 0;
   const stat = (x: number, value: string, label: string) => { c.fillStyle = '#101C38'; c.fillRect(x, 906, 480, 132); text(value, x + 240, 972, 66, '#FFFFFF'); text(label, x + 240, 1016, 26, '#9AA7BC', 'center', true, 2); };

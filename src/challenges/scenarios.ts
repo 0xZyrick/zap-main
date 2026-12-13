@@ -35,7 +35,7 @@ export interface Scenario {
   sponsor?: SponsorTag;
 }
 
-/** The four launch scenarios (board styling takes its cue from the coach's clipboard, not a copy of it). */
+/** Scenarios are compact tests of different reads, match states and win conditions. */
 export const SCENARIOS: Scenario[] = [
   {
     slug: 'counter-attack', title: 'COUNTER-ATTACK', tagline: 'Absorb the press, hit them on the break', brief: 'They press everything and leave space behind. Sit, pick your moment, punish the rush.',
@@ -63,6 +63,30 @@ export const SCENARIOS: Scenario[] = [
     start: { minute: 84, you: 2, them: 1, possession: 'them', phase: 'MIDFIELD' },
     opponentStyle: 'press', win: { kind: 'hold', label: 'Protect your 2–1 lead until full time' },
     sponsor: { name: 'STARKNET', tagline: 'Official league sponsor' },
+  },
+  {
+    slug: 'over-the-top', title: 'OVER THE TOP', tagline: 'Their press leaves room behind', brief: 'They squeeze high and hard. Pick the right moment to go long, then turn the opening into a winning finish.',
+    formation: '4-3-3', opponent: 'avnu', pace: 'PRESS', stars: 2, turns: 6,
+    start: { minute: 34, you: 0, them: 0, possession: 'you', phase: 'MIDFIELD' },
+    opponentStyle: 'press', win: { kind: 'win', label: 'Break the press and finish ahead' },
+  },
+  {
+    slug: 'late-equaliser', title: 'LATE EQUALISER', tagline: 'One goal gets you back in it', brief: 'You trail by one with the clock running down. Find a way through their shape and leave with at least a point.',
+    formation: '3-5-2', opponent: 'bramble', pace: 'LATE', stars: 3, turns: 6,
+    start: { minute: 76, you: 0, them: 1, possession: 'you', phase: 'MIDFIELD', momentum: -1 },
+    opponentStyle: 'deep-block', win: { kind: 'unbeaten', label: 'Get back into the match without losing' },
+  },
+  {
+    slug: 'protect-the-lead', title: 'PROTECT THE LEAD', tagline: 'Four reads between you and the whistle', brief: 'You have the advantage, but they have the ball and a counter-ready front line. Keep your shape and see it out.',
+    formation: '4-5-1', opponent: 'xverse', pace: 'GRIND', stars: 2, turns: 4,
+    start: { minute: 78, you: 2, them: 1, possession: 'them', phase: 'MIDFIELD', momentum: 1 },
+    opponentStyle: 'counter', win: { kind: 'hold', label: 'Keep your 2–1 lead until full time' },
+  },
+  {
+    slug: 'find-the-winner', title: 'FIND THE WINNER', tagline: 'Level late, one opening left', brief: 'It is even with six reads to play. Stay brave against a balanced side and make the next clear chance count.',
+    formation: '4-4-2', opponent: 'paradex', pace: 'FAST', stars: 3, turns: 6,
+    start: { minute: 68, you: 1, them: 1, possession: 'you', phase: 'MIDFIELD' },
+    opponentStyle: 'balanced', win: { kind: 'win', label: 'Score the winner before full time' },
   },
 ];
 

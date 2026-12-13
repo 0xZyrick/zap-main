@@ -458,6 +458,11 @@ function showChallengeResult(d: FullTime): void {
   mcard = { matchId: `${my.id}-vs-${e.id}-${sc.slug}`, club: my, opp: e, you: d.you, them: d.them, kicker: `${sc.title} • ${sc.start.minute}' START`, headline: won ? 'Mission complete' : 'Mission not complete', sub: d.scenario.label, readsWon: sig.rw ?? 0, readsTotal: sig.rt ?? 0, momentumPeak: sig.mp ?? 0, keyRead: sig.kr, formation: sc.formation, sponsor: sc.sponsor, challenge: { slug: sc.slug, label: sc.win.label, won } };
   const el = document.createElement('div'); el.className = 'result challenge-result'; el.style.setProperty('--them', o.color);
   el.innerHTML = `<div class="paper ft"><div class="stripe"></div><div class="mast"><span>${sc.title}</span><span>${d.stoppage ? `90+${d.stoppage}'` : "90'"} · Full time</span></div><div class="hl">${won ? 'Mission complete' : 'Mission not complete'}</div>
+  ${won ? `<div class="challenge-cert" role="status" aria-label="Challenge passed">
+    <span class="cert-mark"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+    <span class="cert-copy"><b>CHALLENGE CERTIFIED</b><small>MISSION CLEARED · ZAP FC</small></span>
+    <span class="cert-stamp" aria-hidden="true">PASS</span>
+  </div>` : ''}
   <div class="scoreline">${crest(onPaper(my), 54)}<div class="sc">${d.you} – ${d.them}</div>${crest(onPaper(o), 54)}</div>
   <div class="meta ${won ? 'won' : 'lost'}"><b>Your mission:</b> ${sc.win.label}</div>
   <div class="trio"><div><small>Reads</small><b>${sig.rw ?? 0}/${sig.rt ?? 0}</b></div><div><small>Peak momentum</small><b>+${sig.mp ?? 0}%</b></div><div><small>Start</small><b>${sc.start.you}–${sc.start.them} · ${sc.start.minute}'</b></div></div>
