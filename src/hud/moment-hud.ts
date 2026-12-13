@@ -17,6 +17,7 @@ const ink = (h: string) => (lum(h) > 150 ? '#0B1428' : '#FFFFFF'), crest = (c: C
 export class MomentHud {
   private $: Record<string, HTMLElement> = {}; private btns: HTMLButtonElement[] = []; private lastWhole = -1; private tagTimer = 0; private plateTimer = 0;
   onPick: (r: string) => void = () => {};
+  onHover: (r: string | null) => void = () => {};
   onEnd: () => void = () => {};
   constructor(root: HTMLElement, order: string[], debug: boolean, onOpp: (r: string | null) => void) {
     document.documentElement.style.setProperty('--you', YOU.color); document.documentElement.style.setProperty('--them', THEM.color);
@@ -56,7 +57,12 @@ export class MomentHud {
   setReads(order: string[]): void {
     const f = this.$.reads, def = order.some(r => DEFENCE.includes(r)); f.classList.remove('has-lock'); f.classList.toggle('def', def);
     f.innerHTML = order.map((r, i) => `<button class="card" data-r="${r}"><span class="face ${def ? 'tx-grain' : 'tx-paper'}"><span class="band"><i></i>${def ? 'Defend' : 'Attack'}</span>${diagram(r)}<span class="txt"><span class="name">${readName(r)}</span><span class="cue">${readCue(r)}</span></span><span class="key">${i + 1}</span></span></button>`).join('');
-    this.btns = [...f.querySelectorAll<HTMLButtonElement>('.card')]; this.btns.forEach(b => b.addEventListener('click', () => this.onPick(b.dataset.r!)));
+    this.btns = [...f.querySelectorAll<HTMLButtonElement>('.card')]; this.btns.forEach(b => {
+      b.addEventListener('click', () => this.onPick(b.dataset.r!));
+      b.addEventListener('mouseenter', () => this.onHover(b.dataset.r!));
+      b.addEventListener('mouseleave', () => this.onHover(null));
+      b.addEventListener('blur', () => this.onHover(null));
+    });
   }
   enable(on: boolean): void { this.btns.forEach(b => { b.disabled = !on; if (on) b.classList.remove('locked'); }); this.$.reads.classList.remove('has-lock'); }
   lock(r: string): void { this.btns.forEach(b => { b.disabled = true; b.classList.toggle('locked', b.dataset.r === r); }); this.$.reads.classList.add('has-lock'); }

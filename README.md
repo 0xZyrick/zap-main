@@ -1,8 +1,8 @@
 # ZAP FC
 
-**Play different.** Football mind-games in the Starknet League.
+**Play different.** Football Strategy Game Onchain.
 
-ZAP is a turn-based strategy football mgame built in a real 3D world. Every turn you and your rival each pick a **read** — commit yours before he does, watch both flip at the reveal, and swing the momentum. Read him right and you march the ball from midfield to the box; read him wrong and you're chasing shadows. Eight community-made clubs, seven matchdays, one season. Play free, no wallet needed.
+ZAP is a turn-based strategy football game built in a real 3D world. Every turn you and your rival each pick a **read** — commit yours before he does, watch both flip at the reveal, and swing the momentum. Read him right and you march the ball from midfield to the box; read him wrong and you're chasing shadows. Eight community-made clubs, seven matchdays, one season. Play free, no wallet needed.
 
 - **Live 3D engine** — Babylon.js stadium (high/low tier models), 22 players with kits, numbers and natural skin tones, broadcast camera, crowd audio.
 - **The read duel** — you and the opponent pick reads simultaneously; the result is resolved by a deterministic, seeded rules engine, then played out on the pitch.
@@ -69,6 +69,11 @@ Copy `.env.example` to `.env`. **Everything is optional** — with an empty `.en
 - Half-time and stoppage time are derived from the match seed, not chosen.
 - "Sim to end" fast-forwards the remaining turns with random picks and reports the result to the league — it exists so a decided match never blocks you. An early-simmed result is marked as such.
 - The engine has two phases of play, `MIDFIELD` and `ATTACK` (defence is the same board seen from the other side); the pitch view advances zones as you win turns.
+- The match stays connected on the pitch: every situation starts where the last one ended — wide play stays wide, counters start from where the ball was won, the midfield carries up the pitch turn by turn — and when the opponent has the ball the whole board mirrors, so their attack runs at your goal with your keeper on his line. Real restarts (kick-off, after a goal, half-time) stage like real matches: the taker stands over a ball placed ON the centre spot, everyone else waits in his own half, and the beat develops out of the circle (`src/director/match-director.ts` → `stageSituation` / `kickoffEnd`). The rules engine is untouched: this is pure staging.
+- Between situations nobody teleports: once a beat dies, the cast jogs from where they stand into the next shape — staggered starts, and the pace scales with the distance (a turnover sprint across the pitch takes longer than a stroll into shape) — while the dead ball glides to the taker (`src/scene/match.ts` → `repoStep`). Keepers and real restarts stay instant.
+- The camera always films the action from your side: every shot is authored in the attack frame and the rig flips its x axis when the play is mirrored. The defending shots are ball-anchored on YOUR goal's side of the ball, so the camera settles behind your half within a second or two instead of hanging behind the opponent's attack; the goal-line shot cuts in fast and frames the ball hitting the net, the celebration orbits the scorer, and kick-offs get the full-stadium establishing view (`src/scene/camera-rig.ts`, `src/data/shots.json`).
+- The animation library actually plays in matches: beats carry `clips` cues (`src/data/beats2.json`, resolved in `src/director/match-director.ts`, fired by `src/scene/beat-player.ts`) so the keeper dives at every shot and dives the way the ball goes, the scorer and his mates celebrate with `victory`/`fist` while the beaten defender sulks (`defeated`), defenders slide into challenges on `SURVIVED`, tackled carriers `trip`, and the jockeying defender `brace`s. Between plays the jog into shape picks `run`/`jog`/`walk` from the distance, so a group moves like people, not like a swarm. A `gk_dive` cue resolves left/right at play time from the keeper's own frame, so one cue serves both goals.
+- The LED perimeter boards are 1.4 m tall (`BOARD_H` in `src/scene/props.ts`) — tall enough to read the sponsor banners from the broadcast camera, still under crossbar height. The banner sheet's repeat count adapts so the art never stretches.
 
 ## The league
 
@@ -90,6 +95,8 @@ Pick a club at sign-in and you play the season's fixtures; free play is always a
 | `/` (`landing.html`) | Public landing page (sections, club cards, FAQ, CTA). |
 | `/app.html` | The game shell: sign-in, club pick, hub, fixtures, result cards. Embeds the match. |
 | `/play.html` | The live match view — also usable standalone with URL parameters. |
+| `/vs/[id]` (`vs.html`) | The shared match report card — renders from the link payload alone, no backend (Vercel rewrite `/vs/:id`). |
+| `/daily`, `/challenge/[slug]` (`challenge.html`) | The challenge board: today's scenario pinned on top, the full board below, one scenario per `?c=slug`. |
 | `/index.html` | The pre-3D HTML-HUD match runner from the early passes, still shipped. |
 | `/scene.html`, `/moment.html`, `/players.html`, `/kit.html` | Developer harnesses (scene test, moment replay, kit sheets). |
 
@@ -101,8 +108,23 @@ Pick a club at sign-in and you play the season's fixtures; free play is always a
 | `?seed=42` | Deterministic match seed — same seed, same match. |
 | `?tier=low` / `?tier=high` | Force asset tier; default auto-detects. |
 | `?fast=4` | Dev only: run the match clock at 4x (1–8). |
+| `?scenario=slug` | Config-driven short scenario (see `src/challenges/scenarios.ts`) — starts mid-story with a win condition. |
 | `?cm` / `?cp` | Chain match id / player id — the app sets these for on-chain matches. |
 | `?chainslow` / `?chainfail` | Debug flags for the stand-in settle path (see `CHAIN.md`). |
+
+## Challenges, sharing and tracking
+
+**Config-driven scenarios** (`src/challenges/scenarios.ts`) — a challenge is a data object, never a fork of the engine:
+`slug, title, tagline, brief, formation, opponent, pace, stars, turns, start (minute / score / possession / phase / momentum), opponentStyle (press | balanced | counter | deep-block), win (kind + label), sponsor?`.
+The engine supports it natively: `createMatch(..., { start, totalTurns })` seeds the clock from the scenario minute (`clockPlan(seed, total, startMinute)`, bit-identical to the classic plan at start 0), and `styleRead` gives the AI its scenario personality. Win conditions are judged from the full-time score alone (`judge`), so a shared link stays verifiable. Add an object to `SCENARIOS` and the board, the app shell and the share card all pick it up — no progression locks, no leaderboards, every challenge stands alone.
+
+**Challenge board** — `/daily` (and `/challenge/[slug]` on Vercel rewrites) renders the coach's clipboard: today's challenge pinned on top (rotates by day of year), the full board below. PLAY CHALLENGE hands off to `app.html?challenge=slug`, which plays the scenario with no sign-in, no league writes and no free-play meter.
+
+**Shareable match card + link** — every full-time card (league, free play, challenge) has **Share match card** and **Copy link**. The card is a 1080 x 1350 canvas poster (verdict headline, score, the two signals, the dare-a-friend banner); the link carries the whole result as a compact base64url payload (`src/app/share.ts` → `matchPayload`), so `/vs/[id]?d=…` renders the snapshot on any device with no backend. The hub's MATCH REPORT slot shows the compact verdict card after a match (scoreline + reads + momentum peak) or the empty-state hook with PLAY MATCH / DAILY CHALLENGE before the first one.
+
+**Sponsor slots** — a scenario or matchday card can carry `sponsor: { name, tagline, badge? }`; names map onto the existing LED-board sponsors (`scripts/make-ads.py`: ZAP, STARKNET, WIPPO) plus `/sponsors/zyrick.png`. The chip renders on the board card, the challenge launch screen and the share-card footer — small, never over the pitch.
+
+**Core traction events** (PostHog, `src/app/analytics.ts`): `app_open`, `free_play_click`, `sign_in_started`, `sign_in_completed`, `club_picked`, `kickoff_click`, `match_started`, `turn_committed`, `match_completed`, `full_time` (league funnel continuity), `share_clicked`, `challenge_link_opened`, `starknet_tx`. `turn_committed` rides postMessage from the match iframe so it is counted exactly once. All of them are no-ops until `VITE_POSTHOG_KEY` exists — set it in `.env` (local) or the deploy environment, then restart, and the gameplay funnel starts flowing.
 
 ## On-chain play (optional)
 

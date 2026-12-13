@@ -1,10 +1,9 @@
-import '../vercel-analytics';
 import './app.css';
 import { pitchFull, trophy } from '../kit/art';
 import { ECOSYSTEMS, clubById, opponentKit, type LeagueClub } from '../data/ecosystems';
 import { ROUNDS, commentary, opponentOf, ordinal, playRound, positionOf, schedule, table, type Row } from '../league/season';
 import { initAudio, refreshAudio, setInMatch } from './audio';
-import { shareCard, type CardData } from './share';
+import { shareCard, shareMatchCard, copyLink, shareUrl, type CardData, type MatchCardData } from './share';
 import { FORMATIONS } from '../rules2/formations';
 import type { FormationId } from '../rules2/types';
 import { compareReads } from '../hud/compare';
@@ -19,16 +18,20 @@ import { CHAIN, FORMATION_IDX } from '../chain/config';
 import * as chain from '../chain/wallet';
 import { warmServices } from '../chain/warmup';
 import { track, trackAppOpen } from './analytics';
+import { bySlug, dailyScenario, sponsorChip, sponsorFor, type Scenario } from '../challenges/scenarios';
+import type { Result } from './store';
 import { FREE_MATCHES, clock, left, readFree, refillIn, scoreFree, spendFree } from './free';
 
-type Route = 'home' | 'play' | 'club' | 'ranks' | 'formation' | 'versus' | 'match' | 'free';
-const TABS: Route[] = ['home', 'play', 'club', 'ranks'], FLOW: Route[] = ['formation', 'versus', 'match', 'free'], N = ECOSYSTEMS.length;
+type Route = 'home' | 'play' | 'club' | 'ranks' | 'formation' | 'versus' | 'match' | 'free' | 'challenge';
+const TABS: Route[] = ['home', 'play', 'club', 'ranks'], FLOW: Route[] = ['formation', 'versus', 'match', 'free', 'challenge'], N = ECOSYSTEMS.length;
 const COMMUNITY = 'Community-made game. Not affiliated with or endorsed by the projects named.';
 const root = $('#app'), q = new URLSearchParams(location.search);
 if (q.has('reset')) reset();
 let route: Route = 'home', host: HTMLElement | null = null, frame: HTMLIFrameElement | null = null, kicking = false;
 /** Which free match is on (0 or 1), or null for a league match. */
 let freeNow: number | null = null;
+/** A config-driven challenge (`app.html?challenge=slug`, shared from the board): no league writes, no free-play meter. */
+let challengeNow: Scenario | null = q.has('challenge') ? bySlug(q.get('challenge')) : null;
 /** A season pass holder has the league; everyone else sees the home overlay. A demo pass stops counting once real keys exist. */
 const holder = () => { const p = load().pass; return !!p && (account.demo || !p.demo); };
 /** On-chain play: league matches of a signed-in pass holder whose Privy wallet exists. Free play and demo mode never touch the chain. */
@@ -52,12 +55,13 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 /* ---------- routing ---------- */
 function go(r: Route, push = FLOW.includes(r)): void { route = r; if (push) history.pushState(null, '', '#' + r); else history.replaceState(null, '', '#' + r); render(); }
-window.addEventListener('popstate', () => { const r = location.hash.slice(1) as Route; if (route === 'match' || kicking) leaveMatch(); route = TABS.includes(r) || (r === 'free' && !holder()) ? r : 'home'; render(); });
-function leaveMatch(): void { host?.remove(); host = frame = null; kicking = false; setInMatch(false); document.querySelector('.result')?.remove(); }
+window.addEventListener('popstate', () => { const r = location.hash.slice(1) as Route; if (route === 'match' || kicking) leaveMatch(); route = TABS.includes(r) || (r === 'free' && !holder()) || r === 'challenge' ? r : 'home'; render(); });
+function leaveMatch(): void { host?.remove(); host = frame = null; kicking = false; mcard = null; setInMatch(false); document.querySelector('.result')?.remove(); }
 
 function render(): void {
   if (route === 'match') return;
   root.querySelectorAll('.shell').forEach(e => e.remove());
+  if (route === 'challenge' && challengeNow) return void root.prepend(screen(challengeScreen(), 'challenge'));
   if (!holder() || !load().club) {
     if (route === 'free' && !holder() && (kicking || left(readFree()) > 0)) return void root.prepend(screen(freeVersus(), 'versus'));
     route = 'home'; return void root.prepend(screen(lobby(), 'home'));
@@ -72,19 +76,45 @@ const screen = (html: string, env = 'home'): HTMLElement => { const d = document
 /* ---------- hub ---------- */
 function hub(): HTMLElement {
   const c = load().club ? me() : null, tabs: [Route, string, keyof typeof import('./ui').ICON][] = [['home', 'Home', 'home'], ['play', 'Play', 'play'], ['club', 'Club', 'club'], ['ranks', 'Table', 'ranks']];
-  const body = { home, play, club, ranks, formation: () => '', versus: () => '', match: () => '', free: () => '' }[route](), sub = route === 'home' && c ? `<small>Season ${seasonNo()} · ${done() ? 'Complete' : `Matchday ${two(round() + 1)}`}</small>` : '';
+  const body = { home, play, club, ranks, formation: () => '', versus: () => '', match: () => '', free: () => '', challenge: () => '' }[route](), sub = route === 'home' && c ? `<small>Season ${seasonNo()} · ${done() ? 'Complete' : `Matchday ${two(round() + 1)}`}</small>` : '';
   return screen(`<header class="top"><img class="brand" src="${WORDMARK_LIGHT}" alt="ZAP" draggable="false">${c ? crest(c, 40) : ''}<div class="nm">${c?.name ?? ''}${sub}</div><button class="gear" data-a="settings" aria-label="Settings">${icon('gear', 22)}</button></header>
     <main class="view">${body}</main>
     <nav class="tabs">${tabs.map(([r, l, i]) => `<button class="${r === route ? 'on' : ''}" data-a="tab" data-r="${r}">${icon(i)}<span>${l}</span></button>`).join('')}<div class="rail-foot">Play<i>•</i>Plan<i>•</i>Win</div></nav>`, route);
 }
 
 type Turn = SettleInput['turns'][number];
-interface FullTime { you: number; them: number; stoppage: number; reads: { you: string[]; them: string[] }; turns: Turn[]; seed: number; early: boolean; chain?: boolean }
+interface FullTime { you: number; them: number; stoppage: number; reads: { you: string[]; them: string[] }; turns: Turn[]; seed: number; early: boolean; chain?: boolean; scenario?: { slug: string; startYou: number; startThem: number; label: string; won: boolean } }
 const outcome = (r: { you: number; them: number }) => (r.you > r.them ? 'w' : r.you < r.them ? 'l' : 'd');
 const two = (n: number) => String(n).padStart(2, '0');
 
 const outcomeOf = (r: { you: number; them: number }) => outcome(r);
 const seasonResults = () => load().results.filter(r => r.season === load().season.no);
+/** The two signals for the compact report: reads won and the peak momentum LEVEL (clamped like the engine's, so the % stays honest). */
+export interface Sig { rw: number; rt: number; mp: number; kr?: string; late?: boolean }
+function sigOf(d: FullTime): Sig {
+  const t = d.turns, w = t.filter(x => x.w === 'you').length;
+  let level = 0, peak = 0; for (const x of t) { level = Math.max(-5, Math.min(5, level + x.mo)); if (level > peak) peak = level; }
+  const n: Record<string, number> = {}; d.reads.you.forEach(r => (n[r] = (n[r] ?? 0) + 1));
+  const kr = Object.entries(n).sort((a, b) => b[1] - a[1])[0]?.[0];
+  const lastG = t.filter(x => x.g).at(-1);
+  return { rw: w, rt: t.length, mp: Math.max(0, Math.min(100, Math.round((peak / 5) * 100))), kr, late: !!(lastG && lastG.g === 'you' && lastG.m >= 75) };
+}
+/** One sharp verdict line, derived only from real signals — the headline the hub and the card share. */
+function verdictLine(you: number, them: number, sig?: Result['sig']): string {
+  const rw = sig?.rw ?? 0, rt = Math.max(1, sig?.rt ?? 1), mp = sig?.mp ?? 0, late = !!sig?.late;
+  if (you > them) {
+    if (late && them === 0) return 'Late winner, clean sheet, all three';
+    if (late) return 'Late breakthrough seals it';
+    if (mp >= 60 && rw >= rt * 0.6) return 'Rode the momentum all night';
+    if (them === 0) return 'Shut them out for the win';
+    if (you - them >= 2) return 'Ran away with it';
+    return 'Held firm under pressure';
+  }
+  if (you === them) return mp >= 60 ? 'Held firm under pressure' : 'Shared the spoils';
+  if (late) return 'Gutted at the death';
+  if (you === 0) return 'Shut out on the night';
+  return them - you >= 2 ? 'A night to forget' : 'Not our night';
+}
 /** League table. `short` shows your neighbourhood only. */
 function standings(rows: Row[], short = false): string {
   const mine = me().id, at = rows.findIndex(r => r.id === mine), from = short ? Math.max(0, Math.min(at - 1, rows.length - 3)) : 0, list = short ? rows.slice(from, from + 3) : rows;
@@ -113,14 +143,25 @@ function home(): string {
   <div class="side-col">
     <section class="pnl"><div class="h2">Table <small>After ${round()} of ${ROUNDS}</small></div>${standings(rows, true)}<button class="btn ghost wide" data-a="tab" data-r="ranks">Full table</button></section>
     <section class="pnl"><div class="h2">Form <small>Last five</small></div><div class="formrow">${form}</div></section>
-    <section class="last"><div class="h2">${last ? 'Last match' : 'Match report'}</div>${last ? report(last) : `<div class="paper empty tx-paper"><svg viewBox="0 0 100 64">${pitchFull()}</svg><div><div class="hl">No report yet</div><div class="meta">Play your first match and the story lands here.</div></div></div>`}</section>
+    <section class="last"><div class="h2">Match report</div>${last ? report(last) : emptyReport()}</section>
   </div></div>`;
 }
 const headline = (y: number, t: number, me_: string, o: string) => (y - t >= 3 ? `${me_} rout ${o}` : y > t ? `${me_} beat ${o}` : y === t ? `${me_} and ${o} share the points` : t - y === 1 ? `${o} edge ${me_}` : `${o} beat ${me_}`);
-const report = (r: { opp: string; you: number; them: number; at: number }) => {
-  const o = asOpp(clubById(r.opp)), word = { w: 'Win', d: 'Draw', l: 'Loss' }[outcome(r)];
-  return `<div class="paper report tx-paper"><div class="mast"><span>Match report</span><span>${new Date(r.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span></div><div class="hl">${headline(r.you, r.them, me().name, o.name)}</div><div class="line">${crest(onPaper(me()), 44)}<div class="sc">${r.you} – ${r.them}</div>${crest(onPaper(o), 44)}<span class="stamp ${outcome(r)}">${word}</span></div></div>`;
+/** Empty state: the hook that pulls the first match onto the board. */
+const emptyReport = () => `<div class="paper empty tx-paper report"><svg viewBox="0 0 100 64">${pitchFull()}</svg><div class="eh">No report on the board yet</div><div class="meta">Pick your read, test the momentum, and put your first match story here.</div><div class="today">Today's board: <b>${dailyScenario().title}</b></div><div class="row"><button class="btn sm" data-a="next">Play match</button><button class="btn ghost sm" data-a="daily">Daily challenge</button></div></div>`;
+/** The compact 3-part report: verdict headline, one compact line (scoreline + two signals), share actions. */
+const report = (r: Result) => {
+  const o = asOpp(clubById(r.opp));
+  return `<div class="paper report tx-paper"><div class="mast"><span>Match report</span><span>${new Date(r.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span></div><div class="hl">${verdictLine(r.you, r.them, r.sig)}</div>
+  <div class="cline"><b>${r.you}–${r.them}</b><i></i><span>${r.sig?.rw ?? 0}/${r.sig?.rt ?? 0} reads</span><i></i><span>peak +${r.sig?.mp ?? 0}%</span></div>
+  <div class="row"><button class="btn sm" data-a="sharecard">Share card</button><button class="btn ghost sm" data-a="copylink">Copy link</button></div></div>`;
 };
+/** MatchCardData rebuilt from the stored result — the hub's share actions never depend on live match state. */
+function hubCardFromResult(r?: Result): MatchCardData | null {
+  if (!r) return null; const c = me(), e = clubById(r.opp);
+  return { matchId: r.id, club: c, opp: e, you: r.you, them: r.them, kicker: `Matchday ${two(r.round + 1)}`, headline: verdictLine(r.you, r.them, r.sig), sub: undefined,
+    readsWon: r.sig?.rw ?? 0, readsTotal: r.sig?.rt ?? 0, momentumPeak: r.sig?.mp ?? 0, keyRead: r.sig?.kr, formation: load().form, sponsor: sponsorFor('STARKNET') };
+}
 
 /** Your seven fixtures, in this season's order, with the other results once a round is played. */
 function play(): string {
@@ -165,7 +206,7 @@ function pitchArt(): string {
   return `<defs><filter id="gn"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0"/></filter><radialGradient id="vg" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#0B1428" stop-opacity="0"/><stop offset="1" stop-color="#0B1428" stop-opacity=".7"/></radialGradient><clipPath id="pc"><rect width="68" height="105"/></clipPath><marker id="ah" viewBox="0 0 6 6" refX="4.5" refY="3" markerWidth="3.2" markerHeight="3.2" orient="auto"><path d="M0 0.4L5 3 0 5.6" fill="none" stroke="#fff" stroke-width="1" stroke-linecap="round"/></marker></defs>
   <g clip-path="url(#pc)">${stripes}<rect width="68" height="105" filter="url(#gn)" opacity=".1"/><rect width="68" height="105" fill="url(#vg)"/>
   <g ${ch} opacity=".85"><rect x=".3" y=".3" width="67.4" height="104.4"/><path d="M0 52.5H68"/><circle cx="34" cy="52.5" r="9.15"/><circle cx="34" cy="52.5" r=".5" fill="#fff"/><rect x="13.8" y=".3" width="40.4" height="16.5"/><rect x="24.8" y=".3" width="18.4" height="5.5"/><path d="M26.7 16.8a9.15 9.15 0 0 0 14.6 0"/><rect x="13.8" y="88.2" width="40.4" height="16.5"/><rect x="24.8" y="98.7" width="18.4" height="6"/><path d="M26.7 88.2a9.15 9.15 0 0 1 14.6 0"/></g>
-  <g opacity=".42">${arrow('M14 70C10 60 14 48 24 42')}${arrow('M54 66C60 56 54 44 46 36')}${arrow('M34 60C32 50 36 40 34 31')}${xs}</g></g><g id="links"></g><g id="toks"></g>`;
+  <g opacity=".2">${arrow('M14 70C10 60 14 48 24 42')}${arrow('M54 66C60 56 54 44 46 36')}${arrow('M34 60C32 50 36 40 34 31')}${xs}</g></g><g id="links"></g><g id="toks"></g>`;
 }
 function formationScreen(): string {
   const s = load();
@@ -176,12 +217,12 @@ function formationScreen(): string {
 function paintFormation(animate = true): void {
   const s = load(), c = me(), svg = document.querySelector('.pitchsvg'); if (!svg) return;
   const sp = spots(s.form), toks = svg.querySelector('#toks')!, F = FORMATIONS[s.form];
-  if (!toks.children.length) toks.innerHTML = sp.map((p, k) => `<g class="tok" style="transform:translate(${p.x}px,${p.y}px)${animate ? '' : ';transition:none'}"><circle class="disc" r="3.9" fill="${k === 0 ? '#FFB020' : c.color}"/><circle r="5.3" fill="none" stroke="${k === 0 ? '#FFB020' : '#A3F522'}" stroke-width=".35" stroke-dasharray="1 .9" opacity=".8"/><path d="M-2.2 -1.6 -1 -2.6h2L2.2 -1.6 1.6 0 1 -.4V2.2h-2V-.4L-1.6 0z" fill="${onColour(k === 0 ? '#FFB020' : c.color)}" opacity=".9"/><text y="8.4">${p.pos}</text></g>`).join(''), requestAnimationFrame(() => requestAnimationFrame(() => toks.querySelectorAll<SVGElement>('.tok').forEach(g => (g.style.transition = ''))));
+  if (!toks.children.length) toks.innerHTML = sp.map((p, k) => `<g class="tok" style="transform:translate(${p.x}px,${p.y}px)${animate ? '' : ';transition:none'}"><circle class="disc" r="3.9" fill="${k === 0 ? '#FFB020' : c.color}" stroke="#F1EEE4" stroke-width=".55"/><circle r="5.3" fill="none" stroke="${k === 0 ? '#FFB020' : '#A3F522'}" stroke-width=".35" stroke-dasharray="1 .9" opacity=".8"/><path d="M-2.2 -1.6 -1 -2.6h2L2.2 -1.6 1.6 0 1 -.4V2.2h-2V-.4L-1.6 0z" fill="${onColour(k === 0 ? '#FFB020' : c.color)}" opacity=".9"/><text y="8.4">${p.pos}</text></g>`).join(''), requestAnimationFrame(() => requestAnimationFrame(() => toks.querySelectorAll<SVGElement>('.tok').forEach(g => (g.style.transition = ''))));
   else [...toks.children].forEach((g, k) => { (g as SVGElement).style.transform = `translate(${sp[k].x}px,${sp[k].y}px)`; g.querySelector('text')!.textContent = sp[k].pos; });
   const near = (a: number, lo: number, hi: number) => sp.slice(lo, hi).map((p, j) => ({ p, d: Math.abs(p.x - sp[a].x), j: lo + j })).sort((u, v) => u.d - v.d).slice(0, 2);
   const [d, m, a] = COUNTS[s.form], bounds = [[0, 1], [1, 1 + d], [1 + d, 1 + d + m], [1 + d + m, 11]];
   const links: string[] = [];
-  for (let r = 0; r < 3; r++) for (let i = bounds[r][0]; i < bounds[r][1]; i++) for (const n of near(i, bounds[r + 1][0], bounds[r + 1][1]).slice(0, r === 0 ? 3 : 2)) links.push(`<path d="M${sp[i].x} ${sp[i].y - 4.4}L${sp[n.j].x} ${sp[n.j].y + 4.6}" stroke="#fff" stroke-width=".3" stroke-dasharray="1.2 1" opacity=".55" stroke-linecap="round" marker-end="url(#ah)"/>`);
+  for (let r = 0; r < 3; r++) for (let i = bounds[r][0]; i < bounds[r][1]; i++) for (const n of near(i, bounds[r + 1][0], bounds[r + 1][1]).slice(0, r === 0 ? 3 : 2)) links.push(`<path d="M${sp[i].x} ${sp[i].y - 3.2}L${sp[n.j].x} ${sp[n.j].y + 3.4}" stroke="#fff" stroke-width=".2" stroke-dasharray="1.2 1" opacity=".16" stroke-linecap="round"/>`); // faint web: the jersey nodes must pop, not the lines
   void a; svg.querySelector('#links')!.innerHTML = links.join('');
   const fi = document.getElementById('fi'), fc = document.getElementById('fc'); if (fi) fi.textContent = `${s.form} · ${F.identity}`;
   if (fc) fc.innerHTML = [...new Set([...F.mid, ...F.att, ...F.def])].map(r => `<b>${readName(r)}</b>`).join('');
@@ -239,6 +280,18 @@ async function chainStart(): Promise<{ matchId: bigint; player: bigint } | null>
 /** After the club is picked: register it in the background so the first kick-off does not wait. A failure is fine, kick-off tries again. */
 const registerInBackground = (): void => { if (chainReady()) void chain.ensureRegistered(me().name).catch(e => console.warn('register_club', e)); };
 
+/** One loader: progress bar, then the match iframe. League matches may first start on-chain. */
+async function launchMatch(p: URLSearchParams, onChain: boolean): Promise<void> {
+  setInMatch(true);
+  kicking = true; render();
+  let pr = 0.05; const t = window.setInterval(() => { if (!kicking) return window.clearInterval(t); pr += (0.9 - pr) * 0.06; const lb = document.getElementById('lb'); if (lb) lb.style.width = `${pr * 100}%`; }, 250);
+  window.setTimeout(() => { if (kicking) { toast('Taking longer than usual…'); } }, 20000);
+  const ch = onChain ? await chainStart() : null; // league matches only
+  if (!kicking) return; // the player left while the match was starting
+  if (ch) { p.set('cm', ch.matchId.toString()); p.set('cp', '0x' + ch.player.toString(16)); track('starknet_tx', { kind: 'start_match', matchId: ch.matchId.toString() }); }
+  host = document.createElement('div'); host.className = 'host'; host.style.cssText = 'opacity:0;pointer-events:none;z-index:1'; frame = document.createElement('iframe'); frame.allow = 'autoplay'; frame.src = `/play.html?${p}`; host.appendChild(frame); root.appendChild(host);
+}
+
 async function startMatch(): Promise<void> {
   const free = route === 'free';
   if (kicking || (free ? !left(readFree()) : done())) return free ? undefined : go('home', false);
@@ -246,21 +299,43 @@ async function startMatch(): Promise<void> {
   const s = load(), seed = String(1 + Math.floor(Math.random() * 1e6)), fx = freeNow === null ? null : freeFixture(freeNow);
   const p = new URLSearchParams(fx ? { club: fx.c.id, opp: fx.e.id, form: '4-3-3', md: String(freeNow! + 1), free: '1', seed } : { club: me().id, opp: rivalIn().id, form: s.form, md: String(round() + 1), seed });
   if (s.mute) p.set('mute', '1'); for (const k of ['tier', 'fast', 'debug']) if (q.has(k)) p.set(k, q.get(k)!);
-  setInMatch(true);
-  kicking = true; render();
-  let pr = 0.05; const t = window.setInterval(() => { if (!kicking) return window.clearInterval(t); pr += (0.9 - pr) * 0.06; const lb = document.getElementById('lb'); if (lb) lb.style.width = `${pr * 100}%`; }, 250);
-  window.setTimeout(() => { if (kicking) { toast('Taking longer than usual…'); } }, 20000);
-  const ch = free ? null : await chainStart(); // league matches only
-  if (!kicking) return; // the player left while the match was starting
-  if (ch) { p.set('cm', ch.matchId.toString()); p.set('cp', '0x' + ch.player.toString(16)); }
-  host = document.createElement('div'); host.className = 'host'; host.style.cssText = 'opacity:0;pointer-events:none;z-index:1'; frame = document.createElement('iframe'); frame.allow = 'autoplay'; frame.src = `/play.html?${p}`; host.appendChild(frame); root.appendChild(host);
+  await launchMatch(p, !free); // league matches only
+}
+
+/** Challenge kick-off: no chain, no meter — the scenario carries the whole setup. */
+async function startChallenge(): Promise<void> {
+  if (kicking || !challengeNow) return;
+  const sc = challengeNow, my = load().club ? me() : clubById('avnu');
+  const p = new URLSearchParams({ club: my.id, opp: sc.opponent, form: sc.formation, scenario: sc.slug, md: 'CHL', seed: String(1 + Math.floor(Math.random() * 1e6)) });
+  if (load().mute) p.set('mute', '1'); for (const k of ['tier', 'fast', 'debug']) if (q.has(k)) p.set(k, q.get(k)!);
+  await launchMatch(p, false);
+}
+
+/** The challenge launch screen: setup, the four facts, the win condition, the sponsor slot, kick-off. */
+function challengeScreen(): string {
+  const sc = challengeNow!, my = load().club ? me() : clubById('avnu'), e = clubById(sc.opponent), o = asOpp(e, my.color);
+  return `<header class="top"><button class="back" data-a="chexit">${icon('back', 18, true)} Exit</button><div class="nm" style="text-align:right">Daily challenge</div></header>
+  <main class="view"><div class="ch">
+    <div class="ch-head"><span class="ch-kick">Challenge</span><h2>${sc.title}</h2><p>${sc.tagline}</p></div>
+    <p class="ch-brief">${sc.brief}</p>
+    <div class="ch-facts"><div><b>${sc.start.minute}'</b><span>Kick-off</span></div><div><b>${sc.start.you}–${sc.start.them}</b><span>Score</span></div><div><b>${sc.turns}</b><span>Your reads</span></div><div><b>${'\u25CF'.repeat(sc.stars)}</b><span>Difficulty</span></div></div>
+    <div class="ch-win"><span>Win condition</span><b>${sc.win.label}</b></div>
+    ${sponsorChip(sc.sponsor)}
+    <div class="vs-stage"><div class="vs-side a" style="--c:${my.color}">${crestOn(my, my.color, 110)}<div class="nm">${my.name}</div><div class="tg">You</div></div><div class="vs-side b" style="--c:${o.color}">${crestOn(o, o.color, 110)}<div class="nm">${e.name}</div><div class="tg">${e.identity}</div></div><div class="vs-x">VS</div></div>
+    <div class="vs-foot"><div class="meta"><b>${sc.formation}</b><span>${sc.pace} · ${sc.turns} reads</span></div><div id="kick">${kicking ? `<div class="loadbar"><i id="lb"></i><span id="lt">Loading stadium</span></div>` : `<button class="btn" data-a="kick">Play challenge</button>`}</div></div>
+  </div></main>`;
 }
 window.addEventListener('message', ev => {
   if (ev.origin !== location.origin || !frame || ev.source !== frame.contentWindow) return;
-  const d = ev.data as { zap: string; you?: number; them?: number; stoppage?: number; reads?: { you: string[]; them: string[] } };
-  if (d.zap === 'ready' && kicking) { if (freeNow !== null) spendFree(); kicking = false; const lb = document.getElementById('lb'); if (lb) lb.style.width = '100%'; window.setTimeout(() => { route = 'match'; render(); host!.style.cssText = 'z-index:20'; frame!.classList.add('on'); }, 250); }
+  const d = ev.data as { zap: string; you?: number; them?: number; stoppage?: number; reads?: { you: string[]; them: string[] }; read?: string; carried?: boolean; turn?: number };
+  if (d.zap === 'ready' && kicking) { if (freeNow !== null) spendFree(); kicking = false; const lb = document.getElementById('lb'); if (lb) lb.style.width = '100%';
+    track('match_started', { mode: freeNow !== null ? 'free' : challengeNow ? 'challenge' : 'league', scenario: challengeNow?.slug ?? '', opponent: challengeNow ? challengeNow.opponent : freeNow !== null ? freeFixture(freeNow).e.id : rivalIn().id, formation: challengeNow?.formation ?? load().form });
+    window.setTimeout(() => { route = 'match'; render(); host!.style.cssText = 'z-index:20'; frame!.classList.add('on'); }, 250); }
+  if (d.zap === 'turn') track('turn_committed', { read: d.read ?? '', carried: !!d.carried, turn: d.turn ?? 0, mode: freeNow !== null ? 'free' : challengeNow ? 'challenge' : 'league', scenario: challengeNow?.slug ?? '' });
   if (d.zap === 'chainerror') { leaveMatch(); route = 'versus'; history.replaceState(null, '', '#versus'); render(); toast('Lost connection to the opponent. That match was not saved.'); }
-  if (d.zap === 'fulltime') { const ft = d as unknown as FullTime, mode = freeNow; window.setTimeout(() => (mode === null ? showResult(ft) : showFreeResult(ft, mode)), ft.early ? 300 : 1400); }
+  if (d.zap === 'fulltime') { const ft = d as unknown as FullTime, mode = freeNow;
+    track('match_completed', { mode: ft.scenario ? 'challenge' : mode !== null ? 'free' : 'league', scenario: ft.scenario?.slug ?? '', you: ft.you, them: ft.them, outcome: ft.you > ft.them ? 'win' : ft.you < ft.them ? 'loss' : 'draw', reads_won: ft.turns.filter(x => x.w === 'you').length, turns: ft.turns.length, early: ft.early });
+    window.setTimeout(() => (ft.scenario ? showChallengeResult(ft) : mode === null ? showResult(ft) : showFreeResult(ft, mode)), ft.early ? 300 : 1400); }
 });
 
 /** Match stats from the turn log: duels, momentum swing, key moments. All derived from what actually happened, nothing invented. */
@@ -284,12 +359,14 @@ let lastSettle: { input: SettleInput; at: number } | null = null;
 /** Fire settle_match once per match. The card is already on screen, so the wait sits behind the full-time moment. */
 async function runSettle(input: SettleInput, at: number): Promise<void> {
   lastSettle = { input, at }; const paint = (st: Parameters<typeof settleView>[0]) => { const el = document.getElementById('settle'); if (el) el.innerHTML = settleView(st); }; paint({ s: 'wait' });
-  try { const { tx } = await settleMatch(input); update(v => { const r = v.results.find(x => x.id === input.matchId); if (r) r.tx = tx; }); paint({ s: 'ok', tx }); }
+  try { const { tx } = await settleMatch(input); update(v => { const r = v.results.find(x => x.id === input.matchId); if (r) r.tx = tx; }); paint({ s: 'ok', tx }); track('starknet_tx', { kind: 'settle_match', matchId: input.matchId, tx }); }
   catch { paint({ s: 'fail' }); }
 }
 
 const rowsFor = (rows: Row[]) => { const at = rows.findIndex(r => r.id === me().id), from = Math.max(0, Math.min(at - 2, rows.length - 5)); return rows.slice(from, from + 5).map((r, k) => ({ pos: from + k + 1, name: clubById(r.id).name, pts: r.pts, you: r.id === me().id })); };
 let card: { data: CardData; text: string } | null = null;
+/** The match report card for the last match — league result or challenge — ready to draw and to link. */
+let mcard: MatchCardData | null = null;
 function matchCard(d: { you: number; them: number }, opp: LeagueClub): void {
   const rows = table(load().season.rounds), c = me(), pos = positionOf(rows, c.id), next = done() ? null : rivalIn();
   card = { data: { club: c, kicker: `Matchday ${two(round())}`, big: `${d.you} – ${d.them}`, sub: `${c.name} v ${opp.name}`, stats: [['Position', ordinal(pos)], ['Points', String(rows[pos - 1].pts)], ['Next', next ? next.name : 'Done']], table: rowsFor(rows), footer: COMMUNITY },
@@ -298,17 +375,18 @@ function matchCard(d: { you: number; them: number }, opp: LeagueClub): void {
 function showResult(d: FullTime): void {
   const c = me(), s = load(), r = round(), matchId = `${c.id}-${s.season.seed}-${r}`;
   if (done() || s.results.some(x => x.id === matchId)) return;
-  const e = rivalIn(r), o = asOpp(e);
-  update(v => { v.season.rounds.push(playRound(v.season.seed, r, c.id, d)); v.results.push({ opp: e.id, you: d.you, them: d.them, at: Date.now(), season: v.season.no, round: r, id: matchId, early: d.early }); if (done() && table(v.season.rounds)[0].id === c.id) v.titles++; });
+  const e = rivalIn(r), o = asOpp(e), sig = sigOf(d);
+  update(v => { v.season.rounds.push(playRound(v.season.seed, r, c.id, d)); v.results.push({ opp: e.id, you: d.you, them: d.them, at: Date.now(), season: v.season.no, round: r, id: matchId, early: d.early, sig }); if (done() && table(v.season.rounds)[0].id === c.id) v.titles++; });
   const rows = table(load().season.rounds), pos = positionOf(rows, c.id), over = done(), next = over ? null : rivalIn();
   matchCard(d, e);
+  mcard = { matchId, club: c, opp: e, you: d.you, them: d.them, kicker: `Matchday ${two(r + 1)} • FT`, headline: verdictLine(d.you, d.them, sig), sub: `${c.name} v ${e.name} · Starknet League`, readsWon: sig.rw ?? 0, readsTotal: sig.rt ?? 0, momentumPeak: sig.mp ?? 0, keyRead: sig.kr, formation: s.form, sponsor: sponsorFor('STARKNET') };
   const el = document.createElement('div'); el.className = 'result'; el.style.setProperty('--them', o.color);
-  el.innerHTML = `<div class="paper ft"><div class="stripe"></div><div class="mast"><span>Matchday ${two(r + 1)}</span><span>${d.early ? 'Simulated' : d.stoppage ? `90+${d.stoppage}'` : "90'"} · Full time</span></div><div class="hl">${headline(d.you, d.them, c.name, e.name)}</div>
+  el.innerHTML = `<div class="paper ft"><div class="stripe"></div><div class="mast"><span>Matchday ${two(r + 1)}</span><span>${d.early ? 'Simulated' : d.stoppage ? `90+${d.stoppage}'` : "90'"} · Full time</span></div><div class="hl">${mcard.headline}</div>
   <div class="scoreline">${crest(onPaper(c), 54)}<div class="sc">${d.you} – ${d.them}</div>${crest(onPaper(o), 54)}</div><div id="settle" class="settlerow">${settleView({ s: d.chain || devSettle ? 'wait' : 'off' })}</div>
   <div class="meta">${commentary(load().season.rounds, c.id)}</div>
-  <div class="trio"><div><small>Position</small><b>${ordinal(pos)}</b></div><div><small>Points</small><b>${rows[pos - 1].pts}</b></div><div><small>Next</small><b>${next ? next.name : 'Done'}</b></div></div>
+  <div class="trio"><div><small>Reads</small><b>${sig.rw ?? 0}/${sig.rt ?? 0}</b></div><div><small>Peak momentum</small><b>+${sig.mp ?? 0}%</b></div><div><small>Next</small><b>${next ? next.name : 'Done'}</b></div></div>
   ${standings(rows)}
-  <button class="btn" data-a="${over ? 'summary' : 'again'}">${over ? 'See your season' : `Next: ${next!.name}`}</button><button class="btn ghost" data-a="share">Share this result</button>
+  <button class="btn" data-a="${over ? 'summary' : 'again'}">${over ? 'See your season' : `Next: ${next!.name}`}</button><button class="btn ghost" data-a="sharecard">Share match card</button><button class="btn ghost" data-a="copylink">Copy link</button>
   ${statsBlock(d, onPaper(c), onPaper(o))}
   ${compareReads(d.reads.you, d.reads.them, onPaper(c), onPaper(o)).replace('class="cmp"', `class="cmp" style="--you:${onPaper(c).color};--them:${onPaper(o).color}"`)}
   <button class="btn ghost" data-a="hubback">Back to hub</button></div>`;
@@ -326,9 +404,27 @@ function showFreeResult(d: FullTime, i: number): void {
   el.innerHTML = `<div class="paper ft"><div class="stripe"></div><div class="mast"><span>Free play · ${i + 1} of ${FREE_MATCHES}</span><span>${d.early ? 'Simulated' : d.stoppage ? `90+${d.stoppage}'` : "90'"} · Full time</span></div><div class="hl">${headline(d.you, d.them, c.name, e.name)}</div>
   <div class="scoreline">${crest(onPaper(c), 54)}<div class="sc">${d.you} – ${d.them}</div>${crest(onPaper(o), 54)}</div>
   ${more ? `<button class="btn" data-a="freenext">Play match ${f.played + 1}</button><button class="btn ghost" data-a="join">Join the Starknet League</button>` : `<div class="meta">That’s today’s free play. It refills in <b data-count>${clock(refillIn(f, Date.now()))}</b>.</div>${join}`}
+  <button class="btn ghost" data-a="sharecard">Share match card</button><button class="btn ghost" data-a="copylink">Copy link</button>
   ${statsBlock(d, onPaper(c), onPaper(o))}
   ${compareReads(d.reads.you, d.reads.them, onPaper(c), onPaper(o)).replace('class="cmp"', `class="cmp" style="--you:${onPaper(c).color};--them:${onPaper(o).color}"`)}
   <button class="btn ghost" data-a="freeback">Back to home</button></div>`;
+  root.appendChild(el);
+  const sig = sigOf(d);
+  mcard = { matchId: `free-${i + 1}-${Date.now().toString(36)}`, club: c, opp: e, you: d.you, them: d.them, kicker: `Free play • Match ${i + 1}`, headline: headline(d.you, d.them, c.name, e.name), sub: `${c.name} v ${e.name} · Free play`, readsWon: sig.rw ?? 0, readsTotal: sig.rt ?? 0, momentumPeak: sig.mp ?? 0, keyRead: sig.kr, formation: '4-3-3' };
+}
+/** Full time on a challenge: the verdict against the win condition, the two signals, share + replay. */
+function showChallengeResult(d: FullTime): void {
+  const sc = challengeNow; if (!sc || !d.scenario) return;
+  const my = load().club ? me() : clubById('avnu'), e = clubById(sc.opponent), o = asOpp(e, my.color), sig = sigOf(d), won = d.scenario.won;
+  mcard = { matchId: `${my.id}-vs-${e.id}-${sc.slug}`, club: my, opp: e, you: d.you, them: d.them, kicker: `${sc.title} • ${sc.start.minute}' START`, headline: won ? 'Challenge beaten' : 'Challenge bites back', sub: d.scenario.label, readsWon: sig.rw ?? 0, readsTotal: sig.rt ?? 0, momentumPeak: sig.mp ?? 0, keyRead: sig.kr, formation: sc.formation, sponsor: sc.sponsor, challenge: { slug: sc.slug, label: sc.win.label, won } };
+  const el = document.createElement('div'); el.className = 'result'; el.style.setProperty('--them', o.color);
+  el.innerHTML = `<div class="paper ft"><div class="stripe"></div><div class="mast"><span>${sc.title}</span><span>${d.stoppage ? `90+${d.stoppage}'` : "90'"} · Full time</span></div><div class="hl">${won ? 'Challenge beaten' : 'Challenge bites back'}</div>
+  <div class="scoreline">${crest(onPaper(my), 54)}<div class="sc">${d.you} – ${d.them}</div>${crest(onPaper(o), 54)}</div>
+  <div class="meta ${won ? 'won' : 'lost'}">${d.scenario.label}</div>
+  <div class="trio"><div><small>Reads</small><b>${sig.rw ?? 0}/${sig.rt ?? 0}</b></div><div><small>Peak momentum</small><b>+${sig.mp ?? 0}%</b></div><div><small>Start</small><b>${sc.start.you}–${sc.start.them} · ${sc.start.minute}'</b></div></div>
+  ${statsBlock(d, onPaper(my), onPaper(o))}
+  <button class="btn" data-a="sharecard">Share match card</button><button class="btn ghost" data-a="copylink">Copy link</button>
+  <button class="btn ghost" data-a="challengeagain">Play it again</button><button class="btn ghost" data-a="chexit">Back to hub</button></div>`;
   root.appendChild(el);
 }
 /** End of season: final standings and the card worth posting. */
@@ -427,19 +523,24 @@ root.addEventListener('click', ev => {
   else if (a === 'soon') toast(`${t.dataset.m} is coming soon`);
   else if (a === 'next') go(s.formSet ? 'versus' : 'formation');
   else if (a === 'share') { if (card) void shareCard(card.data, card.text); }
+  else if (a === 'sharecard') { const d = mcard ?? hubCardFromResult(seasonResults().at(-1) ?? load().results.at(-1)); if (d) { track('share_clicked', { where: mcard ? 'result' : 'hub', kind: 'image' }); void shareMatchCard(d, d.challenge ? `I ${d.challenge.won ? 'beaten' : 'failed'} the ${d.kicker.split('•')[0].trim()} challenge on ZAP — beat this:` : `${d.club.name} ${d.you}-${d.them} ${d.opp.name}. Beat my tactics:`); } }
+  else if (a === 'copylink') { const d = mcard ?? hubCardFromResult(seasonResults().at(-1) ?? load().results.at(-1)); if (d) { track('share_clicked', { where: mcard ? 'result' : 'hub', kind: 'link' }); void copyLink(shareUrl(d)); } }
+  else if (a === 'daily') { track('cta_click', { where: 'hub_daily_challenge' }); location.href = 'challenge.html'; }
   else if (a === 'summary') { leaveMatch(); route = 'home'; history.replaceState(null, '', '#home'); render(); showSummary(); }
   else if (a === 'newseason') { leaveMatch(); nextSeason(); route = 'home'; render(); pickSheet(); }
   else if (a === 'form') { update(x => { x.form = t.dataset.f as FormationId; }); paintFormation(); }
   else if (a === 'formgo') { update(x => { x.formSet = true; }); go('versus', false); history.replaceState(null, '', '#versus'); }
   else if (a === 'formation') go('formation');
   else if (a === 'back') { if (!kicking) history.back(); }
-  else if (a === 'kick') { track('kickoff_click'); void startMatch(); }
+  else if (a === 'kick') { track('kickoff_click'); if (challengeNow) void startChallenge(); else void startMatch(); }
   else if (a === 'retry') { if (lastSettle) void runSettle(lastSettle.input, lastSettle.at); }
   else if (a === 'join') { if (holder()) joined(); else signInSheet(); }
   else if (a === 'free') { track('free_play_click'); freeNow = null; go('free'); }
   else if (a === 'freenext') { leaveMatch(); freeNow = null; route = 'free'; history.replaceState(null, '', '#free'); render(); }
   else if (a === 'freeback') { leaveMatch(); freeNow = null; go('home', false); }
-  else if (a === 'again' || a === 'hubback') { const again = a === 'again'; leaveMatch(); if (again) { route = 'versus'; history.replaceState(null, '', '#versus'); render(); } else { go('home', false); } }
+  else if (a === 'again' || a === 'hubback') { const again = a === 'again'; leaveMatch(); if (challengeNow && !again) { route = 'challenge'; history.replaceState(null, '', '#challenge'); render(); } else if (again) { route = 'versus'; history.replaceState(null, '', '#versus'); render(); } else { go('home', false); } }
+  else if (a === 'challengeagain') { leaveMatch(); void startChallenge(); }
+  else if (a === 'chexit') { challengeNow = null; history.replaceState(null, '', location.pathname); go('home', false); }
 });
 
 /* ---------- intro: split screen, preload, then the hub ---------- */
@@ -462,13 +563,14 @@ async function intro(): Promise<void> {
 async function boot(): Promise<void> {
   const back = account.finishRedirect().catch(e => { console.warn(e); toast('Sign-in did not finish. Try again.'); return false; });
   await intro();
-  if (await back) joined(); else if (holder() && (!load().club || needsWallet())) pickSheet();
+  if (challengeNow) track('challenge_link_opened', { slug: challengeNow.slug, from: q.get('from') ?? 'link' });
+  if (await back) joined(); else if (challengeNow) { route = 'challenge'; render(); } else if (holder() && (!load().club || needsWallet())) pickSheet();
   else if (chainReady() && chain.hasUnsettled()) void chain.settleWithRetries().catch(e => console.warn('settle on boot', e)); // the tab was closed before the result was recorded
 }
 
 initAudio();
 warmServices(); // wake the gateway and bot services now, so sign-in never waits on a cold start
 trackAppOpen();
-route = (TABS as string[]).includes(location.hash.slice(1)) ? (location.hash.slice(1) as Route) : 'home';
+route = (TABS as string[]).includes(location.hash.slice(1)) ? (location.hash.slice(1) as Route) : challengeNow ? 'challenge' : 'home';
 render();
 void boot();

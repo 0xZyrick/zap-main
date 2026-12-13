@@ -3,5 +3,10 @@
   "outputDirectory": "dist",
   "redirects": [
     { "source": "/", "destination": "/landing.html", "permanent": false }
+  ],
+  "rewrites": [
+    { "source": "/vs/:id", "destination": "/vs.html" },
+    { "source": "/daily", "destination": "/challenge.html" },
+    { "source": "/challenge/:slug", "destination": "/challenge.html" }
   ]
 }

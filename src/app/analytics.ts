@@ -5,14 +5,22 @@
  *  SDK is never downloaded and every call below is a no-op, so demo and local builds stay clean.
  *
  *  Events (the landing → game funnel, see src/landing/analytics.ts for the landing half):
- *  - `app_open`           every load of the game shell
- *  - `free_play_click`    free play tapped from the lobby
- *  - `sign_in_started`    the season-pass sign-in sheet opened
- *  - `sign_in_completed`  Google / email code sign-in finished
- *  - `club_picked`        the player locked in a league club (`club` property)
- *  - `kickoff_click`      Kick off tapped, match loading starts
- *  - `full_time`          a league result was recorded (`you`, `them`, `outcome`)
- */
+ *  - `app_open`              every load of the game shell
+ *  - `free_play_click`       free play tapped from the lobby
+ *  - `sign_in_started`       the season-pass sign-in sheet opened
+ *  - `sign_in_completed`     Google / email code sign-in finished
+ *  - `club_picked`           the player locked in a league club (`club` property)
+ *  - `kickoff_click`         Kick off tapped, match loading starts
+ *  - `match_started`         the match actually went live (`mode`, `opponent`, `formation`)
+ *  - `turn_committed`        every read the player commits (`read`, `carried`, `turn`)
+ *  - `match_completed`       full time in ANY mode: league, free play, challenge (`outcome`, `reads_won`)
+ *  - `full_time`             full time of a league result only (kept for funnel continuity)
+ *  - `share_clicked`         match card shared or link copied (`where`, `kind`)
+ *  - `challenge_link_opened` a /vs card or a challenge link was opened (`slug`, `from`)
+ *  - `starknet_tx`           one on-chain write confirmed (`kind` start_match | settle_match, `tx`)
+ *
+ *  The match runs in an iframe (play.html): `turn_committed` rides postMessage to the shell, which
+ *  tracks it once here — standalone play.html runs (dev/testing) track directly, never both. */
 type PostHog = typeof import('posthog-js')['posthog'];
 type Props = Record<string, string | number | boolean>;
 

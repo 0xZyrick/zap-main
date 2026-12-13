@@ -15,20 +15,28 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 export const baseStats = (): Stats => ({ pace: S2.startStat, vision: S2.startStat, power: S2.startStat });
 /** Random clock: every turn takes a seeded share of the 90 minutes (never tied to the roll). Minutes rise strictly, turn N ends on 90'. */
 const plans = new Map<string, { minutes: number[]; halfTurn: number }>();
-export function clockPlan(seed: number, total: number = S2.totalTurns): { minutes: number[]; halfTurn: number } {
-  const key = `${seed}|${total}`, hit = plans.get(key); if (hit) return hit;
+/** `startMinute` (a scenario's startingState) compresses the same clock into [start, 90]; with 0 the
+ *  plan is bit-for-bit the classic one, so chain seeds keep agreeing with the contract. */
+export function clockPlan(seed: number, total: number = S2.totalTurns, startMinute = 0): { minutes: number[]; halfTurn: number } {
+  const key = `${seed}|${total}|${startMinute}`, hit = plans.get(key); if (hit) return hit;
   const [lo, hi] = S2.clockJitter, w = Array.from({ length: total }, (_, i) => lo + (hi - lo) * unit(seed, `clock:${i}`)), sum = w.reduce((a, b) => a + b, 0);
-  let cum = 0; const minutes = w.map((x, i) => { cum += x; const m = i === total - 1 ? S2.clockMinutes : Math.round((S2.clockMinutes * cum) / sum); return m; });
-  for (let i = 1; i < total - 1; i++) minutes[i] = Math.max(minutes[i], minutes[i - 1] + 1);
+  let cum = 0; const minutes = w.map((x, i) => { cum += x; const m = i === total - 1 ? S2.clockMinutes : Math.round(startMinute + ((S2.clockMinutes - startMinute) * cum) / sum); return m; });
+  for (let i = 1; i < total - 1; i++) minutes[i] = Math.min(S2.clockMinutes, Math.max(minutes[i], minutes[i - 1] + 1)); // strictly rising, never past 90 even with a late start
   const halfTurn = minutes.findIndex(m => m >= 45) + 1, plan = { minutes, halfTurn }; plans.set(key, plan); return plan;
 }
-export const minuteOf = (seed: number, turn: number, total: number = S2.totalTurns) => clockPlan(seed, total).minutes[turn - 1];
+export const minuteOf = (seed: number, turn: number, total: number = S2.totalTurns, startMinute = 0) => clockPlan(seed, total, startMinute).minutes[turn - 1];
 export const stoppageOf = (seed: number, half: 1 | 2) => S2.stoppage[0] + Math.floor(unit(seed, `stop:${half}`) * (S2.stoppage[1] - S2.stoppage[0] + 1));
 
-export function createMatch(seed: number, o: { home?: { formation?: FormationId; stats?: Partial<Stats> }; away?: { formation?: FormationId; stats?: Partial<Stats> }; totalTurns?: number } = {}): MatchState {
+export function createMatch(seed: number, o: { home?: { formation?: FormationId; stats?: Partial<Stats> }; away?: { formation?: FormationId; stats?: Partial<Stats> };
+  totalTurns?: number;
+  /** startingState for short scenarios: minute, score, who carries, phase, momentum (your side). */
+  start?: { minute?: number; score?: { home: number; away: number }; possession?: Side; phase?: Phase; zone?: Zone; momentum?: number } } = {}): MatchState {
   const team = (t?: { formation?: FormationId; stats?: Partial<Stats> }) => ({ formation: t?.formation ?? '4-3-3', stats: { ...baseStats(), ...t?.stats }, momentum: 0, fatigue: 0 });
-  return { seed, turn: 0, totalTurns: o.totalTurns ?? S2.totalTurns, possession: 'home', phase: 'MIDFIELD', zone: 'CENTER', teams: { home: team(o.home), away: team(o.away) },
-    score: { home: 0, away: 0 }, history: { home: [], away: [] }, advantage: false, finished: false };
+  const st = o.start, teams = { home: team(o.home), away: team(o.away) };
+  if (st?.momentum) teams.home.momentum = st.momentum;
+  return { seed, turn: 0, totalTurns: o.totalTurns ?? S2.totalTurns, clockStart: st?.minute ?? 0,
+    possession: st?.possession ?? 'home', phase: st?.phase ?? 'MIDFIELD', zone: st?.zone ?? 'CENTER', teams,
+    score: { home: st?.score?.home ?? 0, away: st?.score?.away ?? 0 }, history: { home: [], away: [] }, advantage: false, finished: false };
 }
 
 /** Which reads this side may pick right now (the ball-carrier picks attack reads for the phase, the other side picks defend reads). */
@@ -74,7 +82,7 @@ export function resolveTurn(state: MatchState, reads: Record<Side, Read>, opts: 
   } else if (passed) outcome = 'SURVIVED'; // held on: same phase, no drop back
   else { outcome = 'TURNOVER'; nextPhase = 'MIDFIELD'; nextPossession = d; nextZone = 'CENTER'; }
   const goal = outcome === 'GOAL', m = MOMENTUM[b.base][passed ? 'pass' : 'fail'];
-  const turn = state.turn + 1, plan = clockPlan(state.seed, state.totalTurns), fullTime = turn >= state.totalTurns, halfTime = !fullTime && turn === plan.halfTurn;
+  const turn = state.turn + 1, plan = clockPlan(state.seed, state.totalTurns, state.clockStart ?? 0), fullTime = turn >= state.totalTurns, halfTime = !fullTime && turn === plan.halfTurn;
   return { turn, minute: plan.minutes[turn - 1], carrier: c, phase: state.phase, atkRead: atk as CarrierRead, defRead: def as DefRead, base: b.base, breakdown: b, roll, passed, outcome, goal,
     momentumDelta: { [c]: m[0], [d]: m[1] } as Record<Side, number>, nextPhase, nextPossession, nextZone, halfTime, fullTime, stoppage: halfTime ? stoppageOf(state.seed, 1) : fullTime ? stoppageOf(state.seed, 2) : 0 };
 }

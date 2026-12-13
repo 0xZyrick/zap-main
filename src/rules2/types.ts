@@ -23,6 +23,8 @@ export interface Team { formation: FormationId; stats: Stats; momentum: number; 
 export interface HistoryEntry { read: Read; group: Group; turn: number }
 export interface MatchState {
   seed: number; turn: number; totalTurns: number; possession: Side; phase: Phase; zone: Zone;
+  /** Minute the clock starts from (scenarios start mid-story); 0 for a normal match. */
+  clockStart?: number;
   teams: Record<Side, Team>; score: Record<Side, number>; history: Record<Side, HistoryEntry[]>; advantage: boolean; finished: boolean;
 }
 export type Outcome = 'GOAL' | 'ADVANCE' | 'HOLD_ADVANTAGE' | 'BLOCKED' | 'KEEP_MIDFIELD' | 'WASTED' | 'SURVIVED' | 'TURNOVER';

@@ -1,4 +1,5 @@
-import { defineConfig, type Plugin } from 'vite';
+import { type Plugin } from 'vite';
+import { defineConfig } from 'vitest/config';
 
 /** The landing page is the site root ("/"); the game itself opens at /app.html. */
 const home: Plugin = {
@@ -9,6 +10,6 @@ const home: Plugin = {
 export default defineConfig({
   plugins: [home],
   server: { proxy: { '/api': 'http://localhost:8787' } },
-  build: { rollupOptions: { input: { main: 'index.html', scene: 'scene.html', moment: 'moment.html', play: 'play.html', app: 'app.html', players: 'players.html', landing: 'landing.html' } }, chunkSizeWarningLimit: 1500 },
+  build: { rollupOptions: { input: { main: 'index.html', scene: 'scene.html', moment: 'moment.html', play: 'play.html', app: 'app.html', players: 'players.html', landing: 'landing.html', vs: 'vs.html', challenge: 'challenge.html' } }, chunkSizeWarningLimit: 1500 },
   test: { include: ['src/**/*.test.ts'] },
 });

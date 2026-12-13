@@ -2,7 +2,9 @@ import type { FormationId } from '../rules2/types';
 import type { Score } from '../league/season';
 
 /** On-device save. A plain stand-in for the account: your club, the season and its results live in local storage on this device only. */
-export interface Result { opp: string; you: number; them: number; at: number; season: number; round: number; id: string; tx?: string; early?: boolean }
+export interface Result { opp: string; you: number; them: number; at: number; season: number; round: number; id: string; tx?: string; early?: boolean;
+  /** Two signals + the verdict ingredients for the hub's MATCH REPORT slot (reads won/total, momentum peak %, key read, late deciding goal). */
+  sig?: { rw: number; rt: number; mp: number; kr?: string; late?: boolean } }
 export interface Season { no: number; seed: number; rounds: Score[][] }
 export interface Save { club?: string; season: Season; results: Result[]; titles: number; saved: boolean; skips: number; form: FormationId; formSet: boolean; mute: boolean;
   /** Set once you hold a season pass (signed in). `address` is the Starkzap wallet; absent in demo mode or until it is ready. */

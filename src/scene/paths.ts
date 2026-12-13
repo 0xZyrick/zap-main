@@ -85,10 +85,11 @@ function marker(scene: Scene, id: string, at: V2) {
   m.material = mm; m.position.set(at[0], 3.1, at[1]); m.billboardMode = Mesh.BILLBOARDMODE_ALL; m.renderingGroupId = 1; m.isPickable = false; m.setEnabled(false);
   let shown = '';
   /** Stand at the arrow's end; if that is past the screen edge (narrow phones), nudge sideways until it is in view. */
-  const place = (lane: V2[], prefer: number) => {
+  const place = (lane: V2[], prefer: number, anchor?: Vector3 | null) => {
     const cam = scene.activeCamera; if (!cam || !m.isEnabled()) return;
     const eng = scene.getEngine(), w = eng.getRenderWidth(), h = eng.getRenderHeight(), vp = cam.viewport.toGlobal(w, h), right = cam.getDirection(Vector3.Right());
     const p = lane[Math.round((lane.length - 1) * prefer)]; m.position.set(p[0], 3.1, p[1]);
+    if (anchor) m.position.copyFrom(anchor);
     for (let i = 0; i < 80; i++) {
       const v = Vector3.Project(m.position, Matrix.Identity(), cam.getViewMatrix().multiply(cam.getProjectionMatrix()), vp), side = v.x > w * 0.92 ? -1 : v.x < w * 0.08 ? 1 : 0;
       if (!side) return; m.position.addInPlace(right.scale(side * 0.25));
@@ -97,7 +98,7 @@ function marker(scene: Scene, id: string, at: V2) {
   return { place, show(read: string) { m.setEnabled(read !== ''); if (read && read !== shown) { shown = read; draw(read); } } };
 }
 
-export function buildPaths(scene: Scene, lanes: Record<string, { points: number[][] }>, color: string = PATH_BLUE, opts: { defend?: boolean; order?: string[] } = {}) {
+export function buildPaths(scene: Scene, lanes: Record<string, { points: number[][] }>, color: string = PATH_BLUE, opts: { defend?: boolean; order?: string[]; anchorOf?: (read: string) => Vector3 | null } = {}) {
   const reads = Object.keys(lanes), items = new Map<string, { fill: Ribbon; mk: ReturnType<typeof marker>; lane: V2[]; staged?: V2[]; at: number; fm: StandardMaterial; tex: DynamicTexture; width: number; alpha: number }>();
   for (const r of reads) {
     const pts = lanes[r].points as V2[], tex = chalkTex(scene, !!opts.defend);
@@ -105,15 +106,16 @@ export function buildPaths(scene: Scene, lanes: Record<string, { points: number[
     const along = laneSamples(pts, 48), at = opts.defend ? 0.4 : 0.84, end = along[Math.round((along.length - 1) * at)];
     items.set(r, { lane: along, at, fill: new Ribbon(scene, `pathfill_${r}`, pts, 0.14, 0, fm, !!opts.defend), mk: marker(scene, `${r}_${!!opts.defend}_${pts[0][0]}`, end), fm, tex, width: 1, alpha: 1 });
   }
-  let vis = false, chosen: string | null = null, allowed: string[] | null = null, tf: StageTransform = IDENTITY;
+  let vis = false, chosen: string | null = null, hovered: string | null = null, allowed: string[] | null = null, tf: StageTransform = IDENTITY;
   void color; void opts.order;
-  const apply = () => items.forEach((it, r) => { const on = vis && (!allowed || allowed.includes(r)), isC = chosen === r, a = !on ? 0 : chosen && !isC ? 0.0 : 1; it.alpha = a; it.fill.mesh.setEnabled(a > 0.01);
-    it.mk.show(a > 0.01 && !chosen ? r : ''); const w = isC ? 1.7 : chosen ? 0.6 : 1; if (w !== it.width) { it.width = w; it.fill.setWidth(w); } });
-  const stage = (t: StageTransform) => { tf = t; items.forEach(it => { it.fill.setOrigin(tf); it.staged = it.lane.map(p => stagePoint(p, tf)); it.mk.place(it.staged, it.at); }); };
+  const apply = () => items.forEach((it, r) => { const on = vis && (!allowed || allowed.includes(r)), isC = chosen === r, isH = hovered === r, a = !on ? 0 : chosen && !isC ? 0.0 : 1; it.alpha = a; it.fill.mesh.setEnabled(a > 0.01);
+    it.mk.show(a > 0.01 && (!chosen || isC) ? r : ''); const w = isC ? 1.7 : isH ? 1.35 : chosen ? 0.6 : 1; if (w !== it.width) { it.width = w; it.fill.setWidth(w); } });
+  const stage = (t: StageTransform) => { tf = t; items.forEach((it, r) => { it.fill.setOrigin(tf); it.staged = it.lane.map(p => stagePoint(p, tf)); it.mk.place(it.staged, it.at, opts.anchorOf?.(r)); }); };
   return {
-    show(v: boolean, only?: string[]) { vis = v; chosen = null; allowed = only ?? null; apply(); },
+    show(v: boolean, only?: string[]) { vis = v; chosen = null; hovered = null; allowed = only ?? null; apply(); },
     choose(r: string | null) { chosen = r; apply(); },
+    hover(r: string | null) { hovered = r; apply(); },
     setTransform(t: StageTransform) { stage(t); apply(); },
-    update(dt: number) { items.forEach(it => { it.tex.uOffset -= dt * 0.9; it.mk.place(it.staged ?? it.lane.map(p => stagePoint(p, tf)), it.at); }); },
+    update(dt: number) { items.forEach((it, r) => { it.tex.uOffset -= dt * 0.9; it.mk.place(it.staged ?? it.lane.map(p => stagePoint(p, tf)), it.at, opts.anchorOf?.(r)); }); },
   };
 }
