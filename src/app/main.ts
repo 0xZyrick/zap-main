@@ -18,6 +18,7 @@ import { CHAIN, FORMATION_IDX } from '../chain/config';
 import * as chain from '../chain/wallet';
 import { warmServices } from '../chain/warmup';
 import { track, trackAppOpen } from './analytics';
+import { routeHistoryUrl } from './route-history';
 import { bySlug, dailyScenario, sponsorFor, type Scenario } from '../challenges/scenarios';
 import type { Result } from './store';
 import { FREE_MATCHES, clock, left, readFree, refillIn, scoreFree, spendFree } from './free';
@@ -70,7 +71,7 @@ const validRoute = (r: unknown): r is Route => typeof r === 'string' && [...TABS
 function saveRoute(r: Route, push: boolean): void {
   const entry = { route: r };
   if (push) history.pushState(entry, '', appPath());
-  else history.replaceState(entry, '', appPath());
+  else history.replaceState(entry, '', routeHistoryUrl(location, appPath()));
 }
 /** The club you face in a round (clamped to the last one once the season is over). */
 const rivalIn = (r = Math.min(round(), ROUNDS - 1)): LeagueClub => opponentOf(load().season.seed, r, me().id);
@@ -628,6 +629,8 @@ async function boot(): Promise<void> {
       joined(resume);
       return;
     }
+    signInSheet();
+    return;
   }
   await intro();
   if (challengeNow) track('challenge_link_opened', { slug: challengeNow.slug, from: q.get('from') ?? 'link' });

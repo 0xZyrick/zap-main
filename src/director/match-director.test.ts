@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildMatchTurn, toneOf, LAYOUTS, stageSituation, kickoffEnd, IDENTITY, type Layout } from './match-director';
+import { buildMatchTurn, toneOf, LAYOUTS, stageSituation, kickoffEnd, keeperForAttack, mirrorForAttack, IDENTITY, type Layout } from './match-director';
 import { createMatch, playTurn } from '../rules2/engine';
 import { chooseRead } from '../rules2/ai';
 import type { TurnResult, Outcome, Side } from '../rules2/types';
@@ -48,6 +48,36 @@ describe('match director (rules v2 -> shot list)', () => {
 });
 
 describe('match director: staging (the play continues from where it went)', () => {
+  it('keeps each team attacking the same end for a half, then swaps ends at half-time', () => {
+    expect(mirrorForAttack('home', 'home', false)).toBe(false);
+    expect(mirrorForAttack('away', 'home', false)).toBe(true);
+    expect(mirrorForAttack('home', 'home', true)).toBe(true);
+    expect(mirrorForAttack('away', 'home', true)).toBe(false);
+  });
+
+  it('swaps keeper ends with the teams at half-time, not on possession changes', () => {
+    for (const mirror of [false, true]) {
+      const first = stageSituation('mid', { mirror, dx: 0, dz: 0 });
+      const second = stageSituation('mid', { mirror, dx: 0, dz: 0, secondHalf: true });
+      expect(first.actors.hK.at[0]).toBeLessThan(-45);
+      expect(first.actors.K.at[0]).toBeGreaterThan(45);
+      expect(second.actors.hK.at[0]).toBeGreaterThan(45);
+      expect(second.actors.K.at[0]).toBeLessThan(-45);
+    }
+    expect(keeperForAttack({ mirror: false, secondHalf: false })).toBe('K');
+    expect(keeperForAttack({ mirror: true, secondHalf: false })).toBe('hK');
+    expect(keeperForAttack({ mirror: true, secondHalf: true })).toBe('K');
+    expect(keeperForAttack({ mirror: false, secondHalf: true })).toBe('hK');
+  });
+
+  it('targets the correct keeper after the teams change ends', () => {
+    const g = all.find(x => x.r.outcome === 'GOAL')!.r;
+    const secondHalf = buildMatchTurn(g, g.carrier, { mirror: false, dx: 0, dz: 0, secondHalf: true });
+    const keeperMove = secondHalf.beat.moves.find(m => m.a === 'hK');
+    expect(keeperMove).toBeDefined();
+    expect(keeperMove!.from[0]).toBeGreaterThan(45);
+  });
+
   it('the identity stage is exactly the authored timeline', () => {
     for (const { r } of all.slice(0, 40)) for (const you of ['home', 'away'] as Side[]) expect(JSON.stringify(buildMatchTurn(r, you))).toBe(JSON.stringify(buildMatchTurn(r, you, IDENTITY)));
   });
