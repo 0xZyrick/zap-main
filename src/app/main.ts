@@ -28,10 +28,31 @@ const COMMUNITY = 'Community-made game. Not affiliated with or endorsed by the p
 const root = $('#app'), q = new URLSearchParams(location.search);
 if (q.has('reset')) reset();
 let route: Route = 'home', host: HTMLElement | null = null, frame: HTMLIFrameElement | null = null, kicking = false;
+interface InstallPromptEvent extends Event {
+  prompt(): Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+}
+let installPrompt: InstallPromptEvent | null = null;
+const installedStandalone = () => window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e as InstallPromptEvent; });
+window.addEventListener('appinstalled', () => { installPrompt = null; toast('ZAP added to your home screen'); });
+async function installApp(): Promise<void> {
+  if (installedStandalone()) { toast('ZAP is already installed'); return; }
+  if (installPrompt) {
+    const prompt = installPrompt; installPrompt = null;
+    await prompt.prompt();
+    const choice = await prompt.userChoice;
+    if (choice.outcome === 'accepted') toast('ZAP added to your home screen');
+    return;
+  }
+  if (/iphone|ipad|ipod/i.test(navigator.userAgent)) toast('Tap Share, then “Add to Home Screen”');
+  else toast('Open your browser menu and choose Install app or Add to Home Screen');
+}
 /** Which free match is on (0 or 1), or null for a league match. */
 let freeNow: number | null = null;
-/** A config-driven challenge (`app.html?challenge=slug`, shared from the board): no league writes, no free-play meter. */
-let challengeNow: Scenario | null = q.has('challenge') ? bySlug(q.get('challenge')) : null;
+/** A config-driven challenge (`/play/challenge/slug`, shared from the board): no league writes, no free-play meter. */
+const challengePathSlug = location.pathname.match(/^\/play\/challenge\/([^/]+)\/?$/)?.[1] ?? null;
+let challengeNow: Scenario | null = q.has('challenge') ? bySlug(q.get('challenge')) : bySlug(challengePathSlug);
 /** A season pass holder has the league; everyone else sees the home overlay. A demo pass stops counting once real keys exist. */
 const holder = () => { const p = load().pass; return !!p && (account.demo || !p.demo); };
 /** On-chain play: league matches of a signed-in pass holder whose Privy wallet exists. Free play and demo mode never touch the chain. */
@@ -44,6 +65,13 @@ const me = (): LeagueClub => clubById(load().club);
 const round = () => load().season.rounds.length;
 const done = () => round() >= ROUNDS;
 const seasonNo = () => String(load().season.no).padStart(2, '0');
+const appPath = () => challengeNow ? `/play/challenge/${encodeURIComponent(challengeNow.slug)}` : '/play';
+const validRoute = (r: unknown): r is Route => typeof r === 'string' && [...TABS, ...FLOW].includes(r as Route);
+function saveRoute(r: Route, push: boolean): void {
+  const entry = { route: r };
+  if (push) history.pushState(entry, '', appPath());
+  else history.replaceState(entry, '', appPath());
+}
 /** The club you face in a round (clamped to the last one once the season is over). */
 const rivalIn = (r = Math.min(round(), ROUNDS - 1)): LeagueClub => opponentOf(load().season.seed, r, me().id);
 const asOpp = (e: LeagueClub, y = me().color): Club => ({ name: e.name, code: e.code, color: opponentKit(e, y), shape: e.shape });
@@ -54,8 +82,13 @@ const onPaper = (c: Club): Club => (lum(c.color) > 190 ? { ...c, color: '#6B6F78
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 /* ---------- routing ---------- */
-function go(r: Route, push = FLOW.includes(r)): void { route = r; if (push) history.pushState(null, '', '#' + r); else history.replaceState(null, '', '#' + r); render(); }
-window.addEventListener('popstate', () => { const r = location.hash.slice(1) as Route; if (route === 'match' || kicking) leaveMatch(); route = TABS.includes(r) || (r === 'free' && !holder()) || r === 'challenge' ? r : 'home'; render(); });
+function go(r: Route, push = FLOW.includes(r)): void { route = r; saveRoute(r, push); render(); }
+window.addEventListener('popstate', () => {
+  const legacy = location.hash.slice(1);
+  const r = validRoute(history.state?.route) ? history.state.route : validRoute(legacy) ? legacy : challengeNow ? 'challenge' : 'home';
+  if (route === 'match' || kicking) leaveMatch();
+  route = TABS.includes(r) || (r === 'free' && !holder()) || r === 'challenge' ? r : 'home'; render();
+});
 function leaveMatch(): void { host?.remove(); host = frame = null; kicking = false; mcard = null; setInMatch(false); document.querySelector('.result')?.remove(); }
 
 function render(): void {
@@ -289,7 +322,7 @@ async function launchMatch(p: URLSearchParams, onChain: boolean): Promise<void> 
   const ch = onChain ? await chainStart() : null; // league matches only
   if (!kicking) return; // the player left while the match was starting
   if (ch) { p.set('cm', ch.matchId.toString()); p.set('cp', '0x' + ch.player.toString(16)); track('starknet_tx', { kind: 'start_match', matchId: ch.matchId.toString() }); }
-  host = document.createElement('div'); host.className = 'host'; host.style.cssText = 'opacity:0;pointer-events:none;z-index:1'; frame = document.createElement('iframe'); frame.allow = 'autoplay'; frame.src = `/play.html?${p}`; host.appendChild(frame); root.appendChild(host);
+  host = document.createElement('div'); host.className = 'host'; host.style.cssText = 'opacity:0;pointer-events:none;z-index:1'; frame = document.createElement('iframe'); frame.allow = 'autoplay'; frame.src = `/match?${p}`; host.appendChild(frame); root.appendChild(host);
 }
 
 async function startMatch(): Promise<void> {
@@ -332,7 +365,7 @@ window.addEventListener('message', ev => {
     track('match_started', { mode: freeNow !== null ? 'free' : challengeNow ? 'challenge' : 'league', scenario: challengeNow?.slug ?? '', opponent: challengeNow ? challengeNow.opponent : freeNow !== null ? freeFixture(freeNow).e.id : rivalIn().id, formation: challengeNow?.formation ?? load().form });
     window.setTimeout(() => { route = 'match'; render(); host!.style.cssText = 'z-index:20'; frame!.classList.add('on'); }, 250); }
   if (d.zap === 'turn') track('turn_committed', { read: d.read ?? '', carried: !!d.carried, turn: d.turn ?? 0, mode: freeNow !== null ? 'free' : challengeNow ? 'challenge' : 'league', scenario: challengeNow?.slug ?? '' });
-  if (d.zap === 'chainerror') { leaveMatch(); route = 'versus'; history.replaceState(null, '', '#versus'); render(); toast('Lost connection to the opponent. That match was not saved.'); }
+  if (d.zap === 'chainerror') { leaveMatch(); go('versus', false); toast('Lost connection to the opponent. That match was not saved.'); }
   if (d.zap === 'fulltime') { const ft = d as unknown as FullTime, mode = freeNow;
     track('match_completed', { mode: ft.scenario ? 'challenge' : mode !== null ? 'free' : 'league', scenario: ft.scenario?.slug ?? '', you: ft.you, them: ft.them, outcome: ft.you > ft.them ? 'win' : ft.you < ft.them ? 'loss' : 'draw', reads_won: ft.turns.filter(x => x.w === 'you').length, turns: ft.turns.length, early: ft.early });
     window.setTimeout(() => (ft.scenario ? showChallengeResult(ft) : mode === null ? showResult(ft) : showFreeResult(ft, mode)), ft.early ? 300 : 1400); }
@@ -456,7 +489,7 @@ function joined(): void {
   track('sign_in_completed');
   leaveMatch(); document.querySelector('.sheet')?.remove();
   update(x => { x.pass = { demo: account.demo, ...(x.pass?.demo === account.demo ? { address: x.pass.address } : {}) }; });
-  route = 'home'; history.replaceState(null, '', '#home'); render();
+  go('home', false);
   // A season already under way keeps its club.
   if (load().club && round() > 0 && !needsWallet()) toast('Welcome back'); else pickSheet();
 }
@@ -504,11 +537,13 @@ function pickSheet(): void {
 }
 async function leaveAccount(): Promise<void> {
   await account.signOut(); making = null; chain.resetChain(); update(x => { delete x.pass; });
-  document.querySelector('.sheet')?.remove(); leaveMatch(); route = 'home'; history.replaceState(null, '', '#home'); render();
+  document.querySelector('.sheet')?.remove(); leaveMatch(); go('home', false);
 }
 function settingsSheet(): void {
   const s0 = load(), p = holder() ? s0.pass! : null;
-  const s = sheet(`<h2>Settings</h2><button class="btn ghost" id="snd">Sound: ${s0.mute ? 'Off' : 'On'}</button>${p ? '<button class="btn ghost" id="out">Sign out</button>' : ''}<button class="btn ghost" id="rs">Start over</button><p>Start over signs you out and clears your club and league progress on this device. It does not refill free play.</p><button class="btn paper" id="cl">Close</button>`);
+  const installed = installedStandalone();
+  const s = sheet(`<h2>Settings</h2><button class="btn ghost" id="install" ${installed ? 'disabled' : ''}>${installed ? 'Already installed' : 'Add to Home Screen'}</button><button class="btn ghost" id="snd">Sound: ${s0.mute ? 'Off' : 'On'}</button>${p ? '<button class="btn ghost" id="out">Sign out</button>' : ''}<button class="btn ghost" id="rs">Start over</button><p>Start over signs you out and clears your club and league progress on this device. It does not refill free play.</p><button class="btn paper" id="cl">Close</button>`);
+  $('#install', s).addEventListener('click', () => { void installApp().catch(e => { console.warn('PWA install failed', e); toast('Could not start installation. Try your browser menu.'); }); });
   $('#snd', s).addEventListener('click', e => { const v = update(x => { x.mute = !x.mute; }); (e.currentTarget as HTMLElement).textContent = `Sound: ${v.mute ? 'Off' : 'On'}`; refreshAudio(); });
   s.querySelector('#out')?.addEventListener('click', () => void leaveAccount());
   let armed = false; $('#rs', s).addEventListener('click', e => { const b = e.currentTarget as HTMLElement; if (!armed) { armed = true; b.textContent = 'Tap again to erase everything'; return; } void leaveAccount().then(() => { reset(); render(); }); });
@@ -525,22 +560,22 @@ root.addEventListener('click', ev => {
   else if (a === 'share') { if (card) void shareCard(card.data, card.text); }
   else if (a === 'sharecard') { const d = mcard ?? hubCardFromResult(seasonResults().at(-1) ?? load().results.at(-1)); if (d) { track('share_clicked', { where: mcard ? 'result' : 'hub', kind: 'image' }); void shareMatchCard(d, d.challenge ? `I ${d.challenge.won ? 'beaten' : 'failed'} the ${d.kicker.split('•')[0].trim()} challenge on ZAP — beat this:` : `${d.club.name} ${d.you}-${d.them} ${d.opp.name}. Beat my tactics:`); } }
   else if (a === 'copylink') { const d = mcard ?? hubCardFromResult(seasonResults().at(-1) ?? load().results.at(-1)); if (d) { track('share_clicked', { where: mcard ? 'result' : 'hub', kind: 'link' }); void copyLink(shareUrl(d)); } }
-  else if (a === 'daily') { track('cta_click', { where: 'hub_daily_challenge' }); location.href = 'challenge.html'; }
-  else if (a === 'summary') { leaveMatch(); route = 'home'; history.replaceState(null, '', '#home'); render(); showSummary(); }
+  else if (a === 'daily') { track('cta_click', { where: 'hub_daily_challenge' }); location.href = '/daily'; }
+  else if (a === 'summary') { leaveMatch(); go('home', false); showSummary(); }
   else if (a === 'newseason') { leaveMatch(); nextSeason(); route = 'home'; render(); pickSheet(); }
   else if (a === 'form') { update(x => { x.form = t.dataset.f as FormationId; }); paintFormation(); }
-  else if (a === 'formgo') { update(x => { x.formSet = true; }); go('versus', false); history.replaceState(null, '', '#versus'); }
+  else if (a === 'formgo') { update(x => { x.formSet = true; }); go('versus', false); }
   else if (a === 'formation') go('formation');
   else if (a === 'back') { if (!kicking) history.back(); }
   else if (a === 'kick') { track('kickoff_click'); if (challengeNow) void startChallenge(); else void startMatch(); }
   else if (a === 'retry') { if (lastSettle) void runSettle(lastSettle.input, lastSettle.at); }
   else if (a === 'join') { if (holder()) joined(); else signInSheet(); }
   else if (a === 'free') { track('free_play_click'); freeNow = null; go('free'); }
-  else if (a === 'freenext') { leaveMatch(); freeNow = null; route = 'free'; history.replaceState(null, '', '#free'); render(); }
+  else if (a === 'freenext') { leaveMatch(); freeNow = null; go('free', false); }
   else if (a === 'freeback') { leaveMatch(); freeNow = null; go('home', false); }
-  else if (a === 'again' || a === 'hubback') { const again = a === 'again'; leaveMatch(); if (challengeNow && !again) { route = 'challenge'; history.replaceState(null, '', '#challenge'); render(); } else if (again) { route = 'versus'; history.replaceState(null, '', '#versus'); render(); } else { go('home', false); } }
+  else if (a === 'again' || a === 'hubback') { const again = a === 'again'; leaveMatch(); if (challengeNow && !again) go('challenge', false); else if (again) go('versus', false); else go('home', false); }
   else if (a === 'challengeagain') { leaveMatch(); void startChallenge(); }
-  else if (a === 'chexit') { challengeNow = null; history.replaceState(null, '', location.pathname); go('home', false); }
+  else if (a === 'chexit') { challengeNow = null; go('home', false); }
 });
 
 /* ---------- intro: split screen, preload, then the hub ---------- */
@@ -572,5 +607,6 @@ initAudio();
 warmServices(); // wake the gateway and bot services now, so sign-in never waits on a cold start
 trackAppOpen();
 route = (TABS as string[]).includes(location.hash.slice(1)) ? (location.hash.slice(1) as Route) : challengeNow ? 'challenge' : 'home';
+saveRoute(route, false);
 render();
 void boot();

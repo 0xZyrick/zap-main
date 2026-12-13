@@ -19,8 +19,8 @@
  *  - `challenge_link_opened` a /vs card or a challenge link was opened (`slug`, `from`)
  *  - `starknet_tx`           one on-chain write confirmed (`kind` start_match | settle_match, `tx`)
  *
- *  The match runs in an iframe (play.html): `turn_committed` rides postMessage to the shell, which
- *  tracks it once here — standalone play.html runs (dev/testing) track directly, never both. */
+ *  The match runs in an iframe (/match): `turn_committed` rides postMessage to the shell, which
+ *  tracks it once here — standalone match runs (dev/testing) track directly, never both. */
 type PostHog = typeof import('posthog-js')['posthog'];
 type Props = Record<string, string | number | boolean>;
 

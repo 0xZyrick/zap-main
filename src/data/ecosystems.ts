@@ -43,7 +43,7 @@ const clashes = (a: string, b: string) => { const x = hue(a), y = hue(b); return
 /** The opponent keeps its primary unless it could be mistaken for yours, then it changes to its second or accent colour. */
 export function opponentKit(e: LeagueClub, you: string): string { return [e.color, e.secondary, e.accent, '#E7E4DA', '#23262E', '#D6336C'].find(c => !clashes(c, you)) ?? '#E7E4DA'; }
 
-/** The two clubs for a match, read from the page address (?club=avnu&opp=ready) so /play.html works alone and inside the app. */
+/** The two clubs for a match, read from the page address (?club=avnu&opp=ready) so /match works alone and inside the app. */
 export function resolveClubs(search = location.search): { you: Club; them: Club } {
   const q = new URLSearchParams(search), d = clubsData as unknown as { you: Club; them: Club };
   if (!q.has('club')) return { you: d.you, them: d.them };

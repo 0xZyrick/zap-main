@@ -22,7 +22,7 @@ document.querySelectorAll<HTMLElement>('.crest-slot').forEach(el => {
 const grid = document.getElementById('clubGrid');
 if (grid) {
   grid.innerHTML = ECOSYSTEMS.map(c => `
-    <a class="club-card" href="/app.html" data-club="${c.id}" style="--c:${c.color};--ink:${'#0B1428'}" aria-label="Play as ${c.name}">
+    <a class="club-card" href="/play" data-club="${c.id}" style="--c:${c.color};--ink:${'#0B1428'}" aria-label="Play as ${c.name}">
       <span class="tile">${crest(c, 64)}</span>
       <b>${c.name}</b>
       <small>${c.identity}</small>

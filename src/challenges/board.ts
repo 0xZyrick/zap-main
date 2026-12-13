@@ -2,7 +2,7 @@
  *
  *  No scenario given: the coach's clipboard — today's challenge pinned on top, the rest of the
  *  scenarios on the board below. A ?c=slug shows that one scenario first. Every PLAY button hands
- *  off to the app shell (app.html?challenge=slug), which launches the match without any sign-in.
+ *  off to the app shell (/play/challenge/slug), which launches the match without any sign-in.
  *  The styling takes its cue from a coach's tactics clipboard (cards, tags, seal dots) — an
  *  original take, not a copy of any reference. */
 import './board.css';
@@ -32,13 +32,13 @@ const card = (s: Scenario, i: number, featured = false) => {
     <div class="setup"><div class="fact"><b>${s.start.minute}'</b><span>Minute</span></div><div class="fact"><b>${s.start.you}–${s.start.them}</b><span>Score</span></div><div class="fact"><b>${crest({ name: e.name, code: e.code, color: oc, shape: e.shape }, 22)} ${e.code}</b><span>Opponent</span></div></div>
     <div class="win"><span>WIN CONDITION</span><b>${s.win.label}</b></div>
     ${s.sponsor ? `<div class="sp">${s.sponsor.badge ? `<img src="${s.sponsor.badge}" alt="">` : ''}<b>${s.sponsor.name}</b><span>${s.sponsor.tagline}</span></div>` : ''}
-    <a class="btn play" href="/app.html?challenge=${s.slug}&from=${featured ? 'daily' : 'board'}" data-slug="${s.slug}">PLAY CHALLENGE</a>
+    <a class="btn play" href="/play/challenge/${s.slug}" data-slug="${s.slug}">PLAY CHALLENGE</a>
   </article>`;
 };
 
 const board = document.getElementById('board')!;
 board.innerHTML = `
-<header class="top"><span class="brand">ZAP</span><span class="ttl">CHALLENGE BOARD</span><a class="btn ghost sm" href="/landing.html">Play the league</a></header>
+<header class="top"><span class="brand">ZAP</span><span class="ttl">CHALLENGE BOARD</span><a class="btn ghost sm" href="/">Play the league</a></header>
 ${focus ? `<section class="hero-focus"><span class="kick">Challenge link</span><h1>${focus.title}</h1><p>${focus.tagline}</p></section>${card(focus, SCENARIOS.indexOf(focus), true)}` : `
 <section class="hero-focus"><span class="kick">TODAY'S CHALLENGE · MATCHDAY ${String(dailyIndex() + 1).padStart(2, '0')}</span><h1>${today.title}</h1><p>${today.tagline}</p></section>
 ${card(today, SCENARIOS.indexOf(today), true)}`}

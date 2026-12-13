@@ -56,7 +56,7 @@ export function cardFromPayload(p: string, club: LeagueClub, opp: LeagueClub): M
   const j = JSON.parse(unb64(p)) as Record<string, string | number>;
   return { matchId: String(j.i), club: { ...club, id: String(j.c) }, opp: { ...opp, id: String(j.o) }, you: Number(j.y), them: Number(j.t), kicker: String(j.k), headline: String(j.h), sub: String(j.s) || undefined, readsWon: Number(j.rw), readsTotal: Number(j.rt), momentumPeak: Number(j.mp), keyRead: String(j.kr) || undefined, formation: String(j.f) || undefined, challenge: String(j.sc) ? { slug: String(j.sc), label: '', won: Number(j.sw) === 1 } : undefined };
 }
-/** The pretty share URL: /vs/[id] on the deployed host (Vercel rewrite), vs.html anywhere else. */
+/** The share URL uses a clean /vs/[id] path on both Vercel and the Vite dev server. */
 export function shareUrl(d: MatchCardData): string {
   return `${location.origin}/vs/${encodeURIComponent(d.matchId)}?d=${matchPayload(d)}`;
 }

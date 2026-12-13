@@ -2,9 +2,16 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "redirects": [
-    { "source": "/", "destination": "/landing.html", "permanent": false }
+    { "source": "/landing.html", "destination": "/", "permanent": true },
+    { "source": "/app.html", "destination": "/play", "permanent": true },
+    { "source": "/challenge.html", "destination": "/daily", "permanent": true },
+    { "source": "/play.html", "destination": "/match", "permanent": true }
   ],
   "rewrites": [
+    { "source": "/", "destination": "/landing.html" },
+    { "source": "/play/challenge/:slug", "destination": "/app.html" },
+    { "source": "/play", "destination": "/app.html" },
+    { "source": "/match", "destination": "/play.html" },
     { "source": "/vs/:id", "destination": "/vs.html" },
     { "source": "/daily", "destination": "/challenge.html" },
     { "source": "/challenge/:slug", "destination": "/challenge.html" }

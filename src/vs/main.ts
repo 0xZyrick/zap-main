@@ -2,7 +2,7 @@
  *  alone — no backend, no account. The payload carries club ids, score, verdict and the two signals;
  *  this page resolves the crests, renders the high-contrast card and tracks challenge_link_opened.
  *
- *  Served at /vs/[id] (Vercel rewrite) and at /vs.html?id=…&d=… everywhere else. */
+ *  Served at /vs/[id] through the deployment and development rewrites. */
 import './vs.css';
 import { crest, type Club } from '../hud/crest';
 import { ECOSYSTEMS, clubById, opponentKit, type LeagueClub } from '../data/ecosystems';
@@ -21,7 +21,7 @@ const chip = (c: Club) => `<span class="crest">${crest({ ...c, color: lum(c.colo
 const root = document.getElementById('card')!;
 const payload = q.get('d');
 if (!payload) {
-  root.innerHTML = `<div class="empty"><span class="kicker">ZAP · MATCH REPORT</span><h2>That card did not make it here</h2><p>Ask for a fresh link, or start your own run.</p><a class="btn" href="/landing.html">Play ZAP FC</a></div>`;
+  root.innerHTML = `<div class="empty"><span class="kicker">ZAP · MATCH REPORT</span><h2>That card did not make it here</h2><p>Ask for a fresh link, or start your own run.</p><a class="btn" href="/">Play ZAP FC</a></div>`;
 } else {
   try {
     // The payload's club ids are authoritative; the objects passed in are just the decode scaffold.
@@ -37,7 +37,7 @@ if (!payload) {
       <div class="stats"><div><b>${d.readsWon}/${d.readsTotal}</b><span>READS WON (${pct}%)</span></div><div><b>+${d.momentumPeak}%</b><span>MOMENTUM PEAK</span></div></div>
       <div class="fine">${d.formation ? `${d.formation.toUpperCase()} · ` : ''}${sc ? sc.title.toUpperCase() : 'STARKNET LEAGUE'}${d.keyRead ? ` · KEY READ: ${d.keyRead.toUpperCase()}` : ''}</div>
       ${sponsorChip(sc?.sponsor)}
-      <div class="dare"><b>DARE A FRIEND: BEAT MY TACTICS</b><a class="btn lime" href="/landing.html">${sc ? 'PLAY THIS CHALLENGE' : 'TAKE THEM ON'}</a></div>
+      <div class="dare"><b>DARE A FRIEND: BEAT MY TACTICS</b><a class="btn lime" href="/">${sc ? 'PLAY THIS CHALLENGE' : 'TAKE THEM ON'}</a></div>
       <footer class="foot"><span>ZAP FC · PLAY · PLAN · WIN</span><span class="id">#${(d.matchId || id).slice(-10).toUpperCase()}</span></footer>
     </article>
     <div class="actions"><button class="btn ghost" id="copy">Copy link</button><button class="btn ghost" id="share">Share</button></div>`;
@@ -49,6 +49,6 @@ if (!payload) {
     });
     track('challenge_link_opened', { slug: d.challenge?.slug ?? '', from: 'vs' });
   } catch {
-    root.innerHTML = `<div class="empty"><span class="kicker">ZAP · MATCH REPORT</span><h2>That link was cut off</h2><p>The card travels inside the link — copy it whole and try again.</p><a class="btn" href="/landing.html">Play ZAP FC</a></div>`;
+    root.innerHTML = `<div class="empty"><span class="kicker">ZAP · MATCH REPORT</span><h2>That link was cut off</h2><p>The card travels inside the link — copy it whole and try again.</p><a class="btn" href="/">Play ZAP FC</a></div>`;
   }
 }
