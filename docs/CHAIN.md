@@ -7,6 +7,7 @@ Who does what:
 - **Result card** shows the real settle: "Match ending…" then "Recorded" with the transaction. Matches that were not on-chain say "Not saved on-chain".
 
 When a match is on-chain: league matches of a signed-in pass holder, with `VITE_ZAP_GAME`, `VITE_GATEWAY_URL` and `VITE_BOT_URL` all set. Free play and demo mode never touch the chain. If the bot is down or `start_match` fails, that match plays offline and the player is told.
+The current Sepolia `zap_game` deployment is `0x66bc72edd9089c0c6460e50f43dfb469a408a655cef2932ec556421c0a24dd`; set `VITE_ZAP_GAME` to this address in the frontend deployment environment.
 Ending a match early simulates the rest locally, so it is never settled.
 
 Secrets rule: a read and its salt never leave the browser before the reveal request. The commit request carries only the hash.

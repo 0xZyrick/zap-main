@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PDF_GRID as GRID, zoneMod } from './grid';
+import { PDF_GRID as GRID, V2_GRID, zoneMod } from './grid';
 import { availableReads, FORMATIONS } from './formations';
 import { createMatch, breakdown, resolveTurn, playTurn, readsFor, safeRead, clockPlan, minuteOf, stoppageOf } from './engine';
 import { chooseRead } from './ai';
@@ -13,6 +13,9 @@ describe('grid and zones (PDF sections 5 and 6)', () => {
   it('PDF_GRID matches every cell of the printed grid', () => {
     const want: Record<string, string> = { DRIVE: 'lose,win,win', WIDE: 'win,lose,neutral', LONG: 'neutral,win,lose', FINISH: 'lose,win,win', SPLIT: 'lose,win,lose', HOLD: 'lose,win,neutral' };
     for (const [r, v] of Object.entries(want)) expect(DEF_READS.map(d => GRID[r as CarrierRead][d]).join(',')).toBe(v);
+  });
+  it('Long beats Press and loses to Cover and Drop', () => {
+    expect(V2_GRID.LONG).toEqual({ PRESS: 'win', COVER: 'lose', DROP: 'lose' });
   });
   it('zone modifiers: left wing, centre and right wing exactly as printed, on the attacker only', () => {
     const all: CarrierRead[] = [...MID_READS, ...ATT_READS];
@@ -87,21 +90,37 @@ describe('fatigue, clock and match flow', () => {
     let s = createMatch(5); for (let i = 0; i < 12; i++) { if (s.finished) break; const r: Record<'home' | 'away', Read> = s.possession === 'home' ? { home: 'DRIVE', away: 'PRESS' } : { home: 'PRESS', away: 'DRIVE' }; s = playTurn(s, r, { roll: 99 }).next; }
     expect(Math.max(s.teams.home.fatigue, s.teams.away.fatigue)).toBeLessThanOrEqual(100);
   });
-  it('the clock is random per match: strictly rising, ends on 90, half-time at the first turn that reaches 45, stoppage 1 to 4', () => {
-    const firsts = new Set<number>(), halves = new Set<number>();
+  it('the clock is random per match: strictly rising, half-time after turn 7 at 45, ends on 90', () => {
+    const firsts = new Set<number>();
     for (let seed = 1; seed <= 200; seed++) {
-      const { minutes, halfTurn } = clockPlan(seed); firsts.add(minutes[0]); halves.add(halfTurn);
+      const { minutes, halfTurn } = clockPlan(seed); firsts.add(minutes[0]);
       for (let i = 1; i < minutes.length; i++) expect(minutes[i]).toBeGreaterThan(minutes[i - 1]);
       expect(minutes[0]).toBeGreaterThanOrEqual(1); expect(minutes[minutes.length - 1]).toBe(90);
-      expect(minutes[halfTurn - 1]).toBeGreaterThanOrEqual(45); expect(halfTurn === 1 || minutes[halfTurn - 2] < 45).toBe(true);
+      expect(halfTurn).toBe(7); expect(minutes[halfTurn - 1]).toBe(45);
       expect(stoppageOf(seed, 1)).toBeGreaterThanOrEqual(1); expect(stoppageOf(seed, 2)).toBeLessThanOrEqual(4);
     }
-    expect(firsts.size).toBeGreaterThan(3); expect(halves.size).toBeGreaterThan(1); expect(clockPlan(7)).toEqual(clockPlan(7)); expect(minuteOf(7, 20)).toBe(90);
+    expect(firsts.size).toBeGreaterThan(3); expect(clockPlan(7)).toEqual(clockPlan(7)); expect(minuteOf(7, 14)).toBe(90);
   });
   it('the clock never depends on the roll or the reads, and one match has exactly one half-time with away kicking off', () => {
     const s0 = createMatch(11), a = playTurn(s0, { home: 'WIDE', away: 'COVER' }, { roll: 0 }).result.minute, b = playTurn(s0, { home: 'LONG', away: 'PRESS' }, { roll: 99 }).result.minute; expect(a).toBe(b);
-    let s = createMatch(9), halfs = 0; while (!s.finished) { const p = playTurn(s, { home: safeRead(s, 'home'), away: safeRead(s, 'away') }); if (p.result.halfTime) { halfs++; expect(p.next.possession).toBe('away'); expect(p.next.phase).toBe('MIDFIELD'); } s = p.next; }
-    expect(halfs).toBe(1); expect(s.turn).toBe(20); expect(() => playTurn(s, { home: 'WIDE', away: 'COVER' })).toThrow();
+    let s = createMatch(9), halfs = 0, halfMinute = 0;
+    while (!s.finished) {
+      const p = playTurn(s, { home: safeRead(s, 'home'), away: safeRead(s, 'away') });
+      if (p.result.halfTime) { halfs++; halfMinute = p.result.minute; expect(p.result.turn).toBe(7); expect(p.next.possession).toBe('away'); expect(p.next.phase).toBe('MIDFIELD'); }
+      s = p.next;
+    }
+    expect(halfs).toBe(1); expect(s.turn).toBe(14); expect(halfMinute).toBe(45);
+    expect(() => playTurn(s, { home: 'WIDE', away: 'COVER' })).toThrow();
+  });
+  it('short challenge matches finish before the regular half-time on turn 7', () => {
+    let s = createMatch(9, { totalTurns: 6 }), halfs = 0;
+    while (!s.finished) {
+      const p = playTurn(s, { home: safeRead(s, 'home'), away: safeRead(s, 'away') });
+      if (p.result.halfTime) halfs++;
+      s = p.next;
+    }
+    expect(s.turn).toBe(6);
+    expect(halfs).toBe(0);
   });
   it('rejects reads that do not exist right now (HOLD without 80 Vision, an attack read for the defender)', () => {
     expect(() => resolveTurn({ ...createMatch(1), phase: 'ATTACK' }, { home: 'HOLD', away: 'COVER' })).toThrow(); expect(() => resolveTurn(createMatch(1), { home: 'WIDE', away: 'DRIVE' })).toThrow();

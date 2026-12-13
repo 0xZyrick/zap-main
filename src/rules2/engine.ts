@@ -13,16 +13,36 @@ export function unit(seed: number, key: string): number {
 }
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 export const baseStats = (): Stats => ({ pace: S2.startStat, vision: S2.startStat, power: S2.startStat });
-/** Random clock: every turn takes a seeded share of the 90 minutes (never tied to the roll). Minutes rise strictly, turn N ends on 90'. */
+/** Random clock: every turn takes a seeded share of its half (never tied to the roll). */
 const plans = new Map<string, { minutes: number[]; halfTurn: number }>();
-/** `startMinute` (a scenario's startingState) compresses the same clock into [start, 90]; with 0 the
- *  plan is bit-for-bit the classic one, so chain seeds keep agreeing with the contract. */
+/** `startMinute` (a scenario's startingState) compresses the clock into [start, 90]. */
 export function clockPlan(seed: number, total: number = S2.totalTurns, startMinute = 0): { minutes: number[]; halfTurn: number } {
   const key = `${seed}|${total}|${startMinute}`, hit = plans.get(key); if (hit) return hit;
-  const [lo, hi] = S2.clockJitter, w = Array.from({ length: total }, (_, i) => lo + (hi - lo) * unit(seed, `clock:${i}`)), sum = w.reduce((a, b) => a + b, 0);
-  let cum = 0; const minutes = w.map((x, i) => { cum += x; const m = i === total - 1 ? S2.clockMinutes : Math.round(startMinute + ((S2.clockMinutes - startMinute) * cum) / sum); return m; });
-  for (let i = 1; i < total - 1; i++) minutes[i] = Math.min(S2.clockMinutes, Math.max(minutes[i], minutes[i - 1] + 1)); // strictly rising, never past 90 even with a late start
-  const halfTurn = minutes.findIndex(m => m >= 45) + 1, plan = { minutes, halfTurn }; plans.set(key, plan); return plan;
+  const [lo, hi] = S2.clockJitter, weights = Array.from({ length: total }, (_, i) => lo + (hi - lo) * unit(seed, `clock:${i}`));
+  const halfTurn = Math.ceil(S2.totalTurns / 2), minutes = Array<number>(total);
+  const fill = (from: number, to: number, offset: number, count: number): void => {
+    const sum = weights.slice(offset, offset + count).reduce((a, b) => a + b, 0);
+    let cum = 0, previous = from;
+    for (let i = 0; i < count; i++) {
+      cum += weights[offset + i];
+      const max = to - (count - i - 1), raw = i === count - 1 ? to : Math.round(from + ((to - from) * cum) / sum);
+      minutes[offset + i] = Math.min(max, Math.max(raw, previous + 1));
+      previous = minutes[offset + i];
+    }
+  };
+  if (halfTurn < total && startMinute < 45 && 45 - startMinute >= halfTurn) {
+    fill(startMinute, 45, 0, halfTurn);
+    fill(45, S2.clockMinutes, halfTurn, total - halfTurn);
+  } else {
+    const sum = weights.reduce((a, b) => a + b, 0);
+    let cum = 0;
+    for (let i = 0; i < total; i++) {
+      cum += weights[i];
+      const raw = i === total - 1 ? S2.clockMinutes : Math.round(startMinute + ((S2.clockMinutes - startMinute) * cum) / sum);
+      minutes[i] = Math.min(S2.clockMinutes, Math.max(raw, (minutes[i - 1] ?? startMinute) + 1));
+    }
+  }
+  const plan = { minutes, halfTurn }; plans.set(key, plan); return plan;
 }
 export const minuteOf = (seed: number, turn: number, total: number = S2.totalTurns, startMinute = 0) => clockPlan(seed, total, startMinute).minutes[turn - 1];
 export const stoppageOf = (seed: number, half: 1 | 2) => S2.stoppage[0] + Math.floor(unit(seed, `stop:${half}`) * (S2.stoppage[1] - S2.stoppage[0] + 1));

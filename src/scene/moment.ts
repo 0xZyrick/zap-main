@@ -53,8 +53,7 @@ let hold = 0, satTarget = 0, sat = 0, stampShown = false, gainShown = false, fir
 
 const hud = new MomentHud(document.getElementById('hud')!, ORDER, q.has('debug'), o => (forced = o));
 const scoreText = () => `ZAP ${goals.you} – ${goals.them} RIV`;
-hud.intel(history); hud.meter(meter); hud.score(scoreText());
-if (kind !== 'mid') { const meterEl = document.getElementById('meter'); if (meterEl) meterEl.style.display = 'none'; }
+hud.intel(history); hud.score(scoreText());
 
 function restage(): void {
   for (const [id, a] of Object.entries(SIT.actors)) { const ac = actors[id]; ac.node.position.set(a.at[0], 0.1, a.at[1]); ac.blob.position.set(a.at[0], 0.13, a.at[1]); ac.node.rotationQuaternion = Quaternion.FromEulerAngles(0, (a.face * Math.PI) / 180, 0); ac.remy?.play(a.team === 'keeper' ? 'gk_idle' : 'idle', { at: 0.12 }); }
@@ -65,20 +64,20 @@ const resolveTurn = (y: string, o: string) => kind === 'mid' ? resolveMidfield(y
 function begin(name: Phase['name']): void {
   const base = tl?.phases.find(p => p.name === name) ?? { name, dur: (TIMING as Record<string, number>)[name] ?? 1, shot: 'wide_broadcast', mood: 0.3 };
   phase = { ...base, t: 0 }; crowd.setMood(phase.mood);
-  if (name === 'broadcast') { you = null; tl = null; player = null; restage(); hud.reveal(false); hud.stamp(false); hud.gain(false); hud.enable(false); hud.timer(null); paths.show(false); hud.caption(SIT.title.toUpperCase()); satTarget = 0; stampShown = gainShown = false; if (first) { rig.snap('kickoff_wide'); first = false; } else rig.set('wide_broadcast'); }
+  if (name === 'broadcast') { you = null; tl = null; player = null; restage(); hud.reveal(null); hud.stamp(false); hud.gain(false); hud.enable(false); hud.timer(null); paths.show(false); hud.caption(SIT.title.toUpperCase()); satTarget = 0; stampShown = gainShown = false; if (first) { rig.snap('kickoff_wide'); first = false; } else rig.set('wide_broadcast'); }
   if (name === 'freeze') { rig.set(kind === 'defend' ? 'behind_defender' : 'behind_carrier'); hud.caption(SIT.caption); satTarget = -40; }
   if (name === 'commit') { opp = forced ?? READS[Math.floor(rnd() * 3)]; rig.set(kind === 'defend' ? 'commit_defend' : 'commit_creep'); paths.show(true); hud.enable(true); hud.caption(kind === 'defend' ? 'GUESS THEIR MOVE' : 'PICK A PATH'); satTarget = -10; }
   if (name === 'lock') { rig.punch(0.06); hud.timer(null); }
-  if (name === 'reveal') { const verdict = tl!.tone === 'same' ? 'even' : tl!.tone === 'win' ? 'you' : 'them'; hud.reveal(true, you!, opp, verdict, tl!.beat.caption); hold = TIMING.hitstopReveal; satTarget = 0; crowd.setMood(0.8); }
+  if (name === 'reveal') { hold = TIMING.hitstopReveal; satTarget = 0; crowd.setMood(0.8); }
   if (name === 'consequence') {
-    hud.reveal(false); paths.show(false); const b = tl!.beat; hud.caption(b.caption, b.tone);
+    hud.reveal(null); paths.show(false); const b = tl!.beat; hud.caption(b.caption, b.tone);
     const fxT = b.fx.map(f => f.t); stampAt = tl!.goal ? Math.max(1.3, ...fxT) : kind === 'mid' ? 1.3 : fxT.length ? Math.min(...fxT) + 0.3 : b.dur - 1;
     player = new BeatPlayer(actors, ball, b, { punch: a => rig.punch(a), wipe: () => hud.wipe(), hitstop: () => {}, shot: s => rig.set(s) }, SIT.actors);
   }
   if (name === 'reset') {
     restaged = false; rig.set('wide_broadcast'); history.push(opp); hud.intel(history);
     if (tl) {
-      if (kind === 'mid') { meter = Math.abs(tl.meterAfter) >= 3 ? 0 : tl.meterAfter; hud.meter(meter); }
+      if (kind === 'mid') { meter = Math.abs(tl.meterAfter) >= 3 ? 0 : tl.meterAfter; }
       else { if (tl.outcome === 'CONTINUES') { atkPts += tl.points; atkTurns += 1; } else { atkPts = 0; atkTurns = 0; } if (tl.goal) { if (kind === 'attack') goals.you++; else goals.them++; hud.score(scoreText()); } }
     }
   }

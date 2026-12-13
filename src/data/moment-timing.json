@@ -1,1 +1,1 @@
-{ "broadcast": 2.0, "freeze": 0.6, "commit": 5.0, "lock": 0.4, "reveal": 1.0, "reset": 0.5, "hitstopReveal": 0.08 }
+{ "broadcast": 1.0, "freeze": 0.6, "commit": 10.0, "lock": 0.3, "reveal": 2.3, "reset": 1.7, "hitstopReveal": 0.08 }

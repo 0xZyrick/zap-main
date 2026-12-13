@@ -117,7 +117,7 @@ function hub(): HTMLElement {
 }
 
 type Turn = SettleInput['turns'][number];
-interface FullTime { you: number; them: number; stoppage: number; reads: { you: string[]; them: string[] }; turns: Turn[]; seed: number; early: boolean; chain?: boolean; scenario?: { slug: string; startYou: number; startThem: number; label: string; won: boolean } }
+interface FullTime { you: number; them: number; stoppage: number; reads: { you: string[]; them: string[] }; turns: Turn[]; seed: number; early: boolean; chain?: boolean; goals?: { label: string; done: boolean }[]; scenario?: { slug: string; startYou: number; startThem: number; label: string; won: boolean } }
 const outcome = (r: { you: number; them: number }) => (r.you > r.them ? 'w' : r.you < r.them ? 'l' : 'd');
 const two = (n: number) => String(n).padStart(2, '0');
 
@@ -390,6 +390,7 @@ function statsBlock(d: FullTime, c: Club, o: Club): string {
     <div class="duel"><b>${w}</b><div class="dbar">${bar(w, 'y')}${bar(e, 'e')}${bar(l, 't')}</div><b>${l}</b></div><div class="dleg"><span>${c.code} won</span><span>${e} even</span><span>${o.code} won</span></div>
     <div class="sh2">Momentum <small>your swing</small></div>${spark}
     <div class="sh2">Key moments</div><div class="kmos">${key(bestYou, 'You')}${key(bestThem, o.code)}${bestYou || bestThem ? '' : '<div class="kmo"><span>A quiet one. No clear swings.</span></div>'}</div>
+    ${d.goals ? `<div class="sh2">Match goals <small>${d.goals.filter(g => g.done).length} of ${d.goals.length}</small></div><div class="kmos">${d.goals.map(g => `<div class="kmo"><b>${g.done ? '★' : '☆'}</b><span>${g.label}</span></div>`).join('')}</div>` : ''}
     <div class="sh2">Most used read</div><div class="mu">${mostUsed}</div></div>`;
 }
 const settleView = (st: { s: 'wait' | 'ok' | 'fail' | 'off'; tx?: string }): string => st.s === 'off' ? `<span class="settle">Not saved on-chain</span>` : st.s === 'ok' ? `<span class="settle ok"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Recorded<small>${shortTx(st.tx ?? '')}</small></span>` : st.s === 'fail' ? `<span class="settle fail">Not recorded yet<button data-a="retry">Retry</button></span>` : `<span class="settle wait"><i></i>Match ending…</span>`;

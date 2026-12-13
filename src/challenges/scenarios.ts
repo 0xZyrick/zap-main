@@ -16,7 +16,7 @@ import type { FormationId } from '../rules2/types';
  *  - opponent       league club id you face (see src/data/ecosystems.ts)
  *  - pace           board tag: FAST | PRESS | GRIND | LATE
  *  - stars          difficulty 1-3, shown as the seal dots on the board
- *  - turns          number of reads you get (3-6 keeps it snappy)
+ *  - turns          number of reads in this short scenario (3-6, before the regular turn-7 half-time)
  *  - start          startingState: minute, you/them score, possession (you|them), phase (MIDFIELD|ATTACK), momentum (-5..5, optional)
  *  - opponentStyle  how the AI reads you: press | balanced | counter | deep-block
  *  - win            winCondition: kind + the label shown on cards and the result

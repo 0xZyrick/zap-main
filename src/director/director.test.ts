@@ -21,7 +21,7 @@ describe('director', () => {
   it('phases run broadcast, freeze, commit, lock, reveal, consequence, reset', () => {
     const t = build(resolveMidfield('DRIVE', 'LONG', 0));
     expect(t.phases.map(p => p.name)).toEqual(['broadcast', 'freeze', 'commit', 'lock', 'reveal', 'consequence', 'reset']);
-    expect(t.phases.find(p => p.name === 'commit')!.dur).toBe(5);
+    expect(t.phases.find(p => p.name === 'commit')!.dur).toBe(10);
   });
   it('every beat: ball starts at the carrier, moves are ordered, shots start at 0, and fit the duration', () => {
     for (const [h, a] of pairs) {

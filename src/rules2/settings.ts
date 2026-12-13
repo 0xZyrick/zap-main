@@ -1,7 +1,7 @@
 import type { Read } from './types';
 /** Every number in the PDF lives here. Numbers the PDF does not give are marked ASSUMED. */
 export const S2 = {
-  totalTurns: 20, clockMinutes: 90, clockJitter: [0.6, 1.4] as [number, number], stoppage: [1, 4] as [number, number], // random clock: each turn takes a seeded share of the 90 minutes
+  totalTurns: 14, clockMinutes: 90, clockJitter: [0.6, 1.4] as [number, number], stoppage: [1, 4] as [number, number], // random clock: each turn takes a seeded share of the 90 minutes
   base: { win: 70, neutral: 50, lose: 30 }, statFactor: 0.5, zoneBonus: 10, momentumPerLevel: 2, fatiguePerPoint: 0.3,
   chanceMin: 5, chanceMax: 95, momentumCap: 5, startStat: 70, unlockAt: 80, statMin: 0, statMax: 100,
   // ASSUMED: the PDF says which reads raise or lower fatigue, not by how much.

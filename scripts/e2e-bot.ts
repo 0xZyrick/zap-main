@@ -9,11 +9,11 @@ import { BotMatch } from '../src/chain/bot-client';
 import { FORMATION_IDX, READ_IDX, READ_NAMES } from '../src/chain/config';
 import { ECOSYSTEMS } from '../src/data/ecosystems';
 import { teamOf } from '../src/league/styles';
-import { clockPlan, createMatch, playTurn, readsFor } from '../src/rules2/engine';
+import { createMatch, playTurn, readsFor } from '../src/rules2/engine';
 import type { Read, Side } from '../src/rules2/types';
 
 const botUrl = process.env.BOT_URL ?? 'http://localhost:8787', opp = ECOSYSTEMS[Number(process.env.OPP ?? 0)] ?? ECOSYSTEMS[0];
-let seed = 1 + Math.floor(Math.random() * 1e6); while (clockPlan(seed).halfTurn !== 10) seed++;
+const seed = 1 + Math.floor(Math.random() * 1e6);
 const matchId = BigInt(Date.now()), player = 0x1111n;
 const m = new BotMatch({ botUrl, matchId, player, devForms: { formation: 0, oppFormation: FORMATION_IDX[opp.formation] ?? 0 } });
 await m.open();

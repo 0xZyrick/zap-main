@@ -18,6 +18,8 @@ export const SHOTS = Object.fromEntries(Object.entries(shotData).filter(([k]) =>
 const PORTRAIT_LIFT = 2.2, LANDSCAPE_LIFT = 2.4;
 /** Calmer camera: a little more smoothing time on every shot, so the rig glides instead of chasing. */
 const CALM = 1.6;
+/** Main viewing shots never flip, so your goal stays on the same side of the screen all match. */
+export const FIXED_SHOTS = new Set(['wide_broadcast', 'kickoff_wide', 'commit_creep', 'behind_carrier', 'behind_ball_low', 'side_track', 'track_ball_side', 'track_ball_high']);
 export type Anchors = Record<string, () => Vector3>;
 
 // Critically damped spring (Unity SmoothDamp). One virtual camera, driven only by shot data.
@@ -69,7 +71,7 @@ export class CameraRig {
     return { pos: a.add(off), look, fov: s.fov * Math.PI / 180, blend: Math.min(1.4, s.blend * CALM) };
   }
 
-  set(name: string, mirror = false): void { this.current = name; this.mirror = mirror; this.elapsed = 0; }
+  set(name: string, mirror = false): void { this.current = name; this.mirror = mirror && !FIXED_SHOTS.has(name); this.elapsed = 0; }
   snap(name: string, mirror = false): void {
     this.set(name, mirror);
     const d = this.desired(name);

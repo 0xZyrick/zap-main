@@ -1,7 +1,7 @@
 import { simulate, report, ai, random, fixed } from '../src/rules2/sim';
 import { useGrid, PDF_GRID, V2_GRID } from '../src/rules2/grid';
 const N = Number(process.argv[2] ?? 2000);
-for (const [name, g] of [['PDF grid', PDF_GRID], ['v2 grid (3 cells changed)', V2_GRID]] as const) {
+for (const [name, g] of [['PDF grid', PDF_GRID], ['v2 grid (4 cells changed)', V2_GRID]] as const) {
   useGrid(g); console.log(`\n######## ${name} ########`);
   console.log(report('AI vs AI', simulate(N, ai, ai)));
   console.log(report('home ALWAYS PRESS on defence vs AI', simulate(N, fixed('PRESS'), ai)));
