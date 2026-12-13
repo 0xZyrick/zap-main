@@ -18,7 +18,7 @@ import { CHAIN, FORMATION_IDX } from '../chain/config';
 import * as chain from '../chain/wallet';
 import { warmServices } from '../chain/warmup';
 import { track, trackAppOpen } from './analytics';
-import { bySlug, dailyScenario, sponsorChip, sponsorFor, type Scenario } from '../challenges/scenarios';
+import { bySlug, dailyScenario, sponsorFor, type Scenario } from '../challenges/scenarios';
 import type { Result } from './store';
 import { FREE_MATCHES, clock, left, readFree, refillIn, scoreFree, spendFree } from './free';
 
@@ -170,8 +170,9 @@ function home(): string {
       </div>
       <div class="perf"><i></i><i></i></div>
       <footer class="tx-paper"><div class="fx-info"><b>${over ? `You finished ${ordinal(pos)}` : round() ? `${ordinal(pos)} · ${mine.pts} pts` : 'Opening day'}</b><span>${over ? `Champions: ${champ.name}` : `${s.form} · ${FORMATIONS[s.form].identity}`}</span></div>
-        <div class="fixture-actions"><button class="btn ghost" data-a="daily">Challenge board</button><button class="btn play" data-a="${over ? 'summary' : 'next'}">${over ? 'Season card' : 'Play match'}</button></div></footer>
+        <div class="fixture-actions"><button class="btn play" data-a="${over ? 'summary' : 'next'}">${over ? 'Season card' : 'Play match'}</button></div></footer>
     </article>
+    <button class="challenge-entry" data-a="daily"><span class="challenge-mark" aria-hidden="true">✦</span><span class="challenge-copy"><b>Challenges</b><small>Quick missions, separate from your season</small></span><span class="challenge-arrow" aria-hidden="true">→</span></button>
   </section>
   <div class="side-col">
     <section class="pnl"><div class="h2">Table <small>After ${round()} of ${ROUNDS}</small></div>${standings(rows, true)}<button class="btn ghost wide" data-a="tab" data-r="ranks">Full table</button></section>
@@ -344,19 +345,22 @@ async function startChallenge(): Promise<void> {
   await launchMatch(p, false);
 }
 
-/** The challenge launch screen: setup, the four facts, the win condition, the sponsor slot, kick-off. */
+/** The challenge launch screen: one objective, the starting score, and one obvious next action. */
 function challengeScreen(): string {
   const sc = challengeNow!, my = load().club ? me() : clubById('avnu'), e = clubById(sc.opponent), o = asOpp(e, my.color);
-  return `<header class="top"><button class="back" data-a="chexit">${icon('back', 18, true)} Exit</button><div class="nm" style="text-align:right">Daily challenge</div></header>
-  <main class="view"><div class="ch">
-    <div class="ch-head"><span class="ch-kick">Challenge</span><h2>${sc.title}</h2><p>${sc.tagline}</p></div>
-    <p class="ch-brief">${sc.brief}</p>
-    <div class="ch-facts"><div><b>${sc.start.minute}'</b><span>Kick-off</span></div><div><b>${sc.start.you}–${sc.start.them}</b><span>Score</span></div><div><b>${sc.turns}</b><span>Your reads</span></div><div><b>${'\u25CF'.repeat(sc.stars)}</b><span>Difficulty</span></div></div>
-    <div class="ch-win"><span>Win condition</span><b>${sc.win.label}</b></div>
-    ${sponsorChip(sc.sponsor)}
-    <div class="vs-stage"><div class="vs-side a" style="--c:${my.color}">${crestOn(my, my.color, 110)}<div class="nm">${my.name}</div><div class="tg">You</div></div><div class="vs-side b" style="--c:${o.color}">${crestOn(o, o.color, 110)}<div class="nm">${e.name}</div><div class="tg">${e.identity}</div></div><div class="vs-x">VS</div></div>
-    <div class="vs-foot"><div class="meta"><b>${sc.formation}</b><span>${sc.pace} · ${sc.turns} reads</span></div><div id="kick">${kicking ? `<div class="loadbar"><i id="lb"></i><span id="lt">Loading stadium</span></div>` : `<button class="btn" data-a="kick">Play challenge</button>`}</div></div>
-  </div></main>`;
+  return `<header class="top ch-nav"><button class="back" data-a="chexit">${icon('back', 18, true)} Challenges</button><span>MISSION BRIEFING</span></header>
+  <main class="view"><section class="ch">
+    <span class="ch-kick">CHALLENGE · ${sc.turns} READS</span>
+    <h1>${sc.title}</h1>
+    <div class="ch-objective"><span>Your mission</span><b>${sc.win.label}</b></div>
+    <div class="ch-situation">
+      <div><small>Starts</small><b>${sc.start.minute}'</b></div>
+      <div class="ch-start-score"><small>Score</small><b>${sc.start.you}–${sc.start.them}</b></div>
+      <div class="ch-opponent">${crestOn(o, o.color, 36)}<span><small>Opponent</small><b>${e.name}</b></span></div>
+    </div>
+    <div class="ch-how"><span>${sc.formation}</span><span>Choose a move; numbers mark the target when you can pass.</span></div>
+    <div id="kick">${kicking ? `<div class="loadbar"><i id="lb"></i><span id="lt">Loading stadium</span></div>` : `<button class="btn challenge-start" data-a="kick">Start mission <span aria-hidden="true">→</span></button>`}</div>
+  </section></main>`;
 }
 window.addEventListener('message', ev => {
   if (ev.origin !== location.origin || !frame || ev.source !== frame.contentWindow) return;
@@ -449,15 +453,15 @@ function showFreeResult(d: FullTime, i: number): void {
 function showChallengeResult(d: FullTime): void {
   const sc = challengeNow; if (!sc || !d.scenario) return;
   const my = load().club ? me() : clubById('avnu'), e = clubById(sc.opponent), o = asOpp(e, my.color), sig = sigOf(d), won = d.scenario.won;
-  mcard = { matchId: `${my.id}-vs-${e.id}-${sc.slug}`, club: my, opp: e, you: d.you, them: d.them, kicker: `${sc.title} • ${sc.start.minute}' START`, headline: won ? 'Challenge beaten' : 'Challenge bites back', sub: d.scenario.label, readsWon: sig.rw ?? 0, readsTotal: sig.rt ?? 0, momentumPeak: sig.mp ?? 0, keyRead: sig.kr, formation: sc.formation, sponsor: sc.sponsor, challenge: { slug: sc.slug, label: sc.win.label, won } };
-  const el = document.createElement('div'); el.className = 'result'; el.style.setProperty('--them', o.color);
-  el.innerHTML = `<div class="paper ft"><div class="stripe"></div><div class="mast"><span>${sc.title}</span><span>${d.stoppage ? `90+${d.stoppage}'` : "90'"} · Full time</span></div><div class="hl">${won ? 'Challenge beaten' : 'Challenge bites back'}</div>
+  mcard = { matchId: `${my.id}-vs-${e.id}-${sc.slug}`, club: my, opp: e, you: d.you, them: d.them, kicker: `${sc.title} • ${sc.start.minute}' START`, headline: won ? 'Mission complete' : 'Mission not complete', sub: d.scenario.label, readsWon: sig.rw ?? 0, readsTotal: sig.rt ?? 0, momentumPeak: sig.mp ?? 0, keyRead: sig.kr, formation: sc.formation, sponsor: sc.sponsor, challenge: { slug: sc.slug, label: sc.win.label, won } };
+  const el = document.createElement('div'); el.className = 'result challenge-result'; el.style.setProperty('--them', o.color);
+  el.innerHTML = `<div class="paper ft"><div class="stripe"></div><div class="mast"><span>${sc.title}</span><span>${d.stoppage ? `90+${d.stoppage}'` : "90'"} · Full time</span></div><div class="hl">${won ? 'Mission complete' : 'Mission not complete'}</div>
   <div class="scoreline">${crest(onPaper(my), 54)}<div class="sc">${d.you} – ${d.them}</div>${crest(onPaper(o), 54)}</div>
-  <div class="meta ${won ? 'won' : 'lost'}">${d.scenario.label}</div>
+  <div class="meta ${won ? 'won' : 'lost'}"><b>Your mission:</b> ${sc.win.label}</div>
   <div class="trio"><div><small>Reads</small><b>${sig.rw ?? 0}/${sig.rt ?? 0}</b></div><div><small>Peak momentum</small><b>+${sig.mp ?? 0}%</b></div><div><small>Start</small><b>${sc.start.you}–${sc.start.them} · ${sc.start.minute}'</b></div></div>
-  ${statsBlock(d, onPaper(my), onPaper(o))}
-  <button class="btn" data-a="sharecard">Share match card</button><button class="btn ghost" data-a="copylink">Copy link</button>
-  <button class="btn ghost" data-a="challengeagain">Play it again</button><button class="btn ghost" data-a="chexit">Back to hub</button></div>`;
+  <button class="btn challenge-replay" data-a="challengeagain">${won ? 'Replay mission' : 'Try again'}</button>
+  <div class="challenge-result-actions"><button class="btn ghost" data-a="sharecard">Match card</button><button class="btn ghost" data-a="chexit">All missions</button></div>
+  <details class="challenge-details"><summary>Match details</summary>${statsBlock(d, onPaper(my), onPaper(o))}${compareReads(d.reads.you, d.reads.them, onPaper(my), onPaper(o)).replace('class="cmp"', `class="cmp" style="--you:${onPaper(my).color};--them:${onPaper(o).color}"`)}</details></div>`;
   root.appendChild(el);
 }
 /** End of season: final standings and the card worth posting. */
@@ -504,11 +508,12 @@ function makeWallet(): Promise<void> {
 }
 const needsWallet = () => { const p = load().pass; return !!p && !p.demo && !p.address; };
 /** Signed in: start the wallet and get the player to a club while it is made. */
-function joined(): void {
+function joined(returnRoute?: Route): void {
   track('sign_in_completed');
   leaveMatch(); document.querySelector('.sheet')?.remove();
   update(x => { x.pass = { demo: account.demo, ...(x.pass?.demo === account.demo ? { address: x.pass.address } : {}) }; });
-  go('home', false);
+  go(returnRoute ?? 'home', false);
+  if (returnRoute && load().club && !needsWallet()) { toast('Welcome back'); return; }
   // A season already under way keeps its club.
   if (load().club && round() > 0 && !needsWallet()) toast('Welcome back'); else pickSheet();
 }
@@ -519,7 +524,7 @@ function signInSheet(): void {
     ? `${head}<p><b>Demo mode.</b> Sign-in keys are not set up on this build, so no real login happens and no wallet is made.</p><button class="btn" id="demo">Continue with a demo account</button><button class="btn ghost" id="no">Not now</button>`
     : `${head}<button class="btn paper" id="google">Continue with Google</button><form id="mail"><input class="field mail" id="email" type="email" autocomplete="email" placeholder="Email address" required><button class="btn ghost">Email me a code</button></form><form id="otp" hidden><input class="field" id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" required><button class="btn">Sign in</button></form><div class="err" role="alert"></div><button class="btn ghost" id="no">Not now</button>`);
   $('#no', s).addEventListener('click', () => s.remove());
-  if (account.demo) return void $('#demo', s).addEventListener('click', joined);
+  if (account.demo) return void $('#demo', s).addEventListener('click', () => joined());
   const err = $('.err', s), run = async (job: () => Promise<void>, fail: string) => {
     err.textContent = ''; s.classList.add('busy');
     try { await job(); } catch (e) { console.warn(e); err.textContent = fail; }
@@ -594,7 +599,7 @@ root.addEventListener('click', ev => {
   else if (a === 'freeback') { leaveMatch(); freeNow = null; go('home', false); }
   else if (a === 'again' || a === 'hubback') { const again = a === 'again'; leaveMatch(); if (challengeNow && !again) go('challenge', false); else if (again) go('versus', false); else go('home', false); }
   else if (a === 'challengeagain') { leaveMatch(); void startChallenge(); }
-  else if (a === 'chexit') { challengeNow = null; go('home', false); }
+  else if (a === 'chexit') location.href = '/daily';
 });
 
 /* ---------- intro: split screen, preload, then the hub ---------- */
@@ -615,10 +620,18 @@ async function intro(): Promise<void> {
 }
 /** After the intro: finish a Google redirect, or pick up an account that was interrupted. */
 async function boot(): Promise<void> {
-  const back = account.finishRedirect().catch(e => { console.warn(e); toast('Sign-in did not finish. Try again.'); return false; });
+  if (q.has('privy_oauth_code')) {
+    const back = await account.finishRedirect().catch(e => { console.warn(e); toast('Sign-in did not finish. Try again.'); return false; });
+    if (back) {
+      const savedRoute = account.takeOAuthReturnRoute();
+      const resume = validRoute(savedRoute) && savedRoute !== 'match' && savedRoute !== 'free' ? savedRoute : 'home';
+      joined(resume);
+      return;
+    }
+  }
   await intro();
   if (challengeNow) track('challenge_link_opened', { slug: challengeNow.slug, from: q.get('from') ?? 'link' });
-  if (await back) joined(); else if (challengeNow) { route = 'challenge'; render(); } else if (holder() && (!load().club || needsWallet())) pickSheet();
+  if (challengeNow) { route = 'challenge'; render(); } else if (holder() && (!load().club || needsWallet())) pickSheet();
   else if (chainReady() && chain.hasUnsettled()) void chain.settleWithRetries().catch(e => console.warn('settle on boot', e)); // the tab was closed before the result was recorded
 }
 

@@ -1,5 +1,5 @@
 {
-  "_note": "The other 15 players that fill the pitch out to 11 v 11. The seven cast actors (C, A, B, dC, dW, dL, K) come from situation2.json and perform the beats; everyone here holds their formation spot. Attack is always +x: 'h*' spots belong to the team attacking that way, 'a*' spots to the team defending it (their forwards are the counter outlets further back). 'K' only appears here for the midfield layout, where situation2.json has no keeper.",
+  "_note": "The other 15 players that fill the pitch out to 11 v 11. The seven cast actors (C, A, B, dC, dW, dL, K) come from situation2.json and perform the authored beats; these players use their formation spots as anchors and make small, ball-aware support adjustments. Attack is always +x: 'h*' spots belong to the team attacking that way, 'a*' spots to the team defending it (their forwards are the counter outlets further back). 'K' only appears here for the midfield layout, where situation2.json has no keeper.",
   "mid": {
     "hK": { "at": [-49, 0], "face": 90 },
     "hD1": { "at": [-31, -15], "face": 90 },

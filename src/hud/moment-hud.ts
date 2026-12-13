@@ -23,7 +23,7 @@ const READ_UI: Record<string, { label: string; tag: string; icon: string }> = {
 
 /** Matchday Print HUD. Same public calls as before, new look: scorebug, field strip, last-three tray, play cards, reveal flip, tag, plate, goal moment. */
 export class MomentHud {
-  private $: Record<string, HTMLElement> = {}; private btns: HTMLButtonElement[] = []; private lastWhole = -1; private tagTimer = 0; private plateTimer = 0;
+  private $: Record<string, HTMLElement> = {}; private btns: HTMLButtonElement[] = []; private targetNodes = new Map<string, HTMLElement>(); private targetKey = ''; private activeRead: string | null = null; private lastWhole = -1; private tagTimer = 0; private plateTimer = 0;
   onPick: (r: string) => void = () => {};
   onHover: (r: string | null) => void = () => {};
   onEnd: () => void = () => {};
@@ -41,10 +41,11 @@ export class MomentHud {
           <div class="club them tx-mesh" style="--c:${THEM.color};color:${ink(THEM.color)}">${crest(THEM, 34)}<span class="code">${THEM.code}</span></div>
         </div>
         <div class="subrow">
-          <div class="fieldbox"><div class="field" id="field"><svg viewBox="0 0 100 64" preserveAspectRatio="none">${pitchFull()}</svg><i class="ball" id="fball"></i></div><div class="mom" id="mom">Momentum 0</div></div>
+          <div class="fieldbox"><div class="field" id="field"><svg viewBox="0 0 100 64" preserveAspectRatio="none">${pitchFull()}</svg><i class="ball" id="fball"></i></div><div class="mom" id="mom">Momentum 0</div><div class="mission" id="mission"><span>MISSION</span><b id="missionText"></b></div></div>
           <div class="traybox"><div class="traylbl">Their last reads</div><div class="tray" id="tray"></div></div>
         </div>
       </header>
+      <div class="targets" id="targets" aria-hidden="true"></div>
       ${debug ? `<div class="debug" id="debug">${['AUTO', 'LONG', 'DRIVE', 'WIDE', 'PRESS', 'COVER', 'FINISH', 'SPLIT'].map(l => `<button data-o="${l}" class="${l === 'AUTO' ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
       <div class="reveal" id="reveal"></div>
       <div class="tag" id="tag"></div><div class="delta" id="delta"></div>
@@ -64,22 +65,47 @@ export class MomentHud {
   }
   setReads(order: string[]): void {
     const f = this.$.reads, def = order.some(r => DEFENCE.includes(r)); f.classList.remove('has-lock'); f.classList.toggle('def', def);
-    f.innerHTML = order.map((r, i) => { const ui = READ_UI[r] ?? { label: readName(r), tag: readCue(r), icon: '<circle cx="12" cy="12" r="8"/>' }; return `<button class="card${r === 'DRIVE' ? ' active' : ''}" data-r="${r}" aria-label="${i + 1} ${ui.label}: ${ui.tag}" title="${readCue(r)}"><span class="key">${i + 1}</span><svg class="intent-icon" viewBox="0 0 24 24" aria-hidden="true">${ui.icon}</svg><span class="intent"><span class="name">${ui.label}</span><span class="cue">${ui.tag}</span></span></button>`; }).join('');
+    this.activeRead = order.includes('DRIVE') ? 'DRIVE' : null;
+    f.innerHTML = order.map((r, i) => { const ui = READ_UI[r] ?? { label: readName(r), tag: readCue(r), icon: '<circle cx="12" cy="12" r="8"/>' }; return `<button class="card${r === this.activeRead ? ' active' : ''}" data-r="${r}" aria-label="${i + 1} ${ui.label}: ${ui.tag}" title="${readCue(r)}"><span class="key">${i + 1}</span><svg class="intent-icon" viewBox="0 0 24 24" aria-hidden="true">${ui.icon}</svg><span class="intent"><span class="name">${ui.label}</span><span class="cue">${ui.tag}</span></span></button>`; }).join('');
     this.btns = [...f.querySelectorAll<HTMLButtonElement>('.card')]; this.btns.forEach(b => {
-      b.addEventListener('click', () => this.onPick(b.dataset.r!));
-      b.addEventListener('mouseenter', () => this.onHover(b.dataset.r!));
+      b.addEventListener('click', () => { this.activate(b.dataset.r!); this.onPick(b.dataset.r!); });
+      b.addEventListener('mouseenter', () => { this.activate(b.dataset.r!); this.onHover(b.dataset.r!); });
       b.addEventListener('mouseleave', () => this.onHover(null));
+      b.addEventListener('focus', () => this.activate(b.dataset.r!));
       b.addEventListener('blur', () => this.onHover(null));
     });
   }
+  private activate(read: string): void {
+    this.activeRead = read;
+    this.btns.forEach(b => b.classList.toggle('active', b.dataset.r === read));
+    this.targetNodes.forEach((node, key) => node.classList.toggle('active', key === read));
+  }
+  /** Tiny world-anchored numbers connect attack choices to their target players. */
+  targetBadges(items: { read: string; number: number; x: number; y: number }[]): void {
+    const key = items.map(x => `${x.read}:${x.number}`).join('|'), layer = this.$.targets;
+    if (key !== this.targetKey) {
+      this.targetKey = key; this.targetNodes.clear(); layer.replaceChildren();
+      for (const item of items) {
+        const node = document.createElement('span'); node.className = 'target-badge'; node.textContent = String(item.number);
+        layer.appendChild(node); this.targetNodes.set(item.read, node);
+      }
+    }
+    for (const item of items) {
+      const node = this.targetNodes.get(item.read); if (!node) continue;
+      node.style.left = `${Math.max(3, Math.min(97, item.x * 100))}%`;
+      node.style.top = `${Math.max(7, Math.min(84, item.y * 100))}%`;
+      node.classList.toggle('active', item.read === this.activeRead);
+    }
+  }
   enable(on: boolean): void { this.btns.forEach(b => { b.disabled = !on; if (on) b.classList.remove('locked'); }); this.$.reads.classList.remove('has-lock'); }
-  lock(r: string): void { this.btns.forEach(b => { b.disabled = true; b.classList.toggle('locked', b.dataset.r === r); b.classList.toggle('active', b.dataset.r === r); }); this.$.reads.classList.add('has-lock'); }
+  lock(r: string): void { this.activate(r); this.btns.forEach(b => { b.disabled = true; b.classList.toggle('locked', b.dataset.r === r); }); this.$.reads.classList.add('has-lock'); }
   scoreboard(you: number, them: number, minute: string): void { this.$.sy.textContent = String(you); this.$.st.textContent = String(them); this.$.clock.textContent = minute; }
   score(t: string): void { const n = t.match(/\d+/g); if (n && n.length >= 2) { this.$.sy.textContent = n[0]; this.$.st.textContent = n[1]; } }
   minute(t: string): void { this.$.clock.textContent = t; }
   /** Ball position on the field strip: x 0 (your goal) to 1 (theirs), zone left/centre/right. Display only. */
   field(x: number, zone: 'LEFT' | 'CENTER' | 'RIGHT'): void { const b = this.$.fball; b.style.left = `${8 + x * 84}%`; b.style.top = zone === 'LEFT' ? '28%' : zone === 'RIGHT' ? '72%' : '50%'; }
   momentum(v: number): void { this.$.mom.textContent = `Momentum ${v > 0 ? '+' : ''}${v}`; }
+  mission(text: string | null): void { this.$.missionText.textContent = text ?? ''; this.$.mission.classList.toggle('on', !!text); }
   meter(v: number): void { void v; }
   /** The instruction sits in the timer row, so no large plate covers your player while you choose. */
   prompt(text: string): void { window.clearTimeout(this.plateTimer); this.$.plate.classList.remove('on'); this.$.tprompt.textContent = text; }
@@ -98,10 +124,12 @@ export class MomentHud {
     if (whole !== this.lastWhole) { this.lastWhole = whole; if (whole <= 3) { this.$.timerNum.style.animation = 'none'; void this.$.timerNum.offsetWidth; this.$.timerNum.style.animation = ''; } }
   }
   /** Both cards flip face-up; the winner lifts, the loser drops. verdict says who won the pairing (display only). */
-  reveal(on: boolean, you?: string, them?: string, verdict: 'you' | 'them' | 'even' = 'even'): void {
+  reveal(on: boolean, you?: string, them?: string, verdict: 'you' | 'them' | 'even' = 'even', explanation = ''): void {
     const r = this.$.reveal; r.classList.toggle('on', on); if (!on || !you || !them) { r.innerHTML = ''; return; }
-    const col = (who: 'you' | 'them', read: string, c: Club) => `<div class="rcol ${verdict === 'even' ? '' : verdict === who ? 'win' : 'lose'}"><div class="rcard" style="--c:${c.color}"><div class="front">${diagram(read)}<span class="name">${readName(read)}</span></div><div class="back grain">${crest(c, 56)}</div></div><div class="rplate">${who === 'you' ? 'You' : 'Them'} · ${c.code}</div></div>`;
-    r.innerHTML = col('you', you, YOU) + col('them', them, THEM);
+    const result = (who: 'you' | 'them') => verdict === 'even' ? 'EVEN' : verdict === who ? 'WON' : 'LOST';
+    const summary = verdict === 'even' ? 'READS DRAW' : verdict === 'you' ? 'YOUR READ WINS' : 'THEIR READ WINS';
+    const col = (who: 'you' | 'them', read: string, c: Club) => `<div class="rcol ${verdict === 'even' ? 'even' : verdict === who ? 'win' : 'lose'}"><div class="rcard" style="--c:${c.color}"><div class="front">${diagram(read)}<span class="name">${readName(read)}</span></div><div class="back grain">${crest(c, 56)}</div></div><div class="rplate"><b class="rverdict">${result(who)}</b><span>${who === 'you' ? 'YOU' : 'THEM'} · ${c.code}</span></div></div>`;
+    r.innerHTML = `<div class="rsummary ${verdict}">${summary}</div>${explanation ? `<div class="rwhy">${sentence(explanation)}</div>` : ''}${col('you', you, YOU)}${col('them', them, THEM)}`;
   }
   /** Tag: duel won or lost, a solid chip with icon and one word, under 1 second. pos is the anchor on screen as 0..1 fractions. */
   stamp(on: boolean, tone: Tone = 'same', text = '', sub = '', pos?: { x: number; y: number }): void {

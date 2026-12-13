@@ -2,7 +2,7 @@ import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector';
 import { ColorCurves } from '@babylonjs/core/Materials/colorCurves';
 import { createStadiumScene, type Tier } from './stadium-scene';
 import { loadKitAssets, spawnKitActor, makeBall, makeTrail, makeRing, recolorKit, type Actor } from './actors';
-import { BeatPlayer } from './beat-player';
+import { BeatPlayer, outfieldClip } from './beat-player';
 import { sfx } from '../audio/sfx';
 import { MomentHud, CLUBS } from '../hud/moment-hud';
 import clubsData from '../data/clubs.json';
@@ -21,6 +21,7 @@ import { clubById } from '../data/ecosystems';
 import { clubRead, teamOf } from '../league/styles';
 import { other, type MatchState, type Read, type Side, type TurnResult } from '../rules2/types';
 import { KITS, SKIN_TONES, HAIR_COLOURS, type Kit } from './remy';
+import { sideForActor } from './team-side';
 import extrasData from '../data/extras.json';
 import { SITUATION as _unused } from '../director/director';
 import timing from '../data/moment-timing.json';
@@ -59,8 +60,8 @@ function teamKit(id: string, side: Side): Kit {
 }
 
 const assets = await loadKitAssets(scene);
-// 11 v 11: the seven cast actors perform the beats (positions from situation2.json), the other 15 hold
-// their formation spots (src/data/extras.json) so the pitch reads as a full match, not a 5-a-side drill.
+// 11 v 11: the seven cast actors perform authored beats; the other 15 use formation anchors and adjust
+// their support positions around the ball so the pitch reads as a coordinated match, not a 5-a-side drill.
 const CAST = ['C', 'A', 'B', 'dC', 'dW', 'dL', 'K'], FULL = new Set(['C', 'dC']);
 const EXTRA_IDS = ['hK', 'hD1', 'hD2', 'hD3', 'hD4', 'hM1', 'hM2', 'hS1', 'aD1', 'aD2', 'aD3', 'aD4', 'aF1', 'aF2', 'aF3'];
 const IDS = [...CAST, ...EXTRA_IDS];
@@ -135,13 +136,27 @@ function computeStage(s: MatchState, isKickoff: boolean): StageTransform {
   return { mirror, dx: CLAMP_N(ballEnd.x, LONGITUDE) - ax, dz: CLAMP_N(ballEnd.z, LATERAL) - carrierZ, lateralMirror };
 }
 const hud = new MomentHud(document.getElementById('hud')!, [], q.has('debug'), o => (forced = o as Read | null));
-if (sc) { const comp = document.querySelector('.comp'); if (comp) comp.innerHTML = `<span class="kicker">${sc.title}</span><span>${sc.win.label}</span>`; }
+if (sc) hud.mission(sc.win.label);
+if (sc) { const comp = document.querySelector('.comp'); if (comp) comp.innerHTML = `<span class="kicker">${sc.turns} reads left</span><span>${sc.win.label}</span>`; }
 const ORDER: Record<string, string[]> = { 'mid-atk': ['LONG', 'DRIVE', 'WIDE'], 'attack-atk': ['HOLD', 'FINISH', 'SPLIT'], 'mid-def': ['COVER', 'PRESS', 'DROP'], 'attack-def': ['COVER', 'PRESS', 'DROP'] };
 const setScore = () => hud.scoreboard(state.score.home, state.score.away, `${minute}'`);
 const toScreen = (p: Vector3) => { const eng = app.engine, cam = scene.activeCamera!, w = eng.getRenderWidth(), h = eng.getRenderHeight(), v = Vector3.Project(p, Matrix.Identity(), scene.getTransformMatrix(), cam.viewport.toGlobal(w, h)); return { x: Math.min(0.85, Math.max(0.15, v.x / w)), y: Math.min(0.45, Math.max(0.12, v.y / h - 0.1)) }; };
 /** The mini-map follows the STAGED play: x from the carrier's real spot on the pitch, zone from how wide he is. */
 const fieldStage = (): number => Math.min(0.9, Math.max(0.1, (actors.C.node.position.x + 52.5) / 105));
 const stageZone = (): 'LEFT' | 'CENTER' | 'RIGHT' => { const z = actors.C.node.position.z; return z < -8 ? 'LEFT' : z > 8 ? 'RIGHT' : 'CENTER'; };
+const TARGET_ACTOR: Record<string, string> = { LONG: 'B', DRIVE: 'C', WIDE: 'A' };
+const targetBadges = () => {
+  if (!youCarry() || !scene.activeCamera) return [];
+  const eng = app.engine, w = eng.getRenderWidth(), h = eng.getRenderHeight(), viewport = scene.activeCamera.viewport.toGlobal(w, h);
+  return dockReads().flatMap((read, i) => {
+    const actor = actors[TARGET_ACTOR[read]];
+    if (!actor?.node.isEnabled()) return [];
+    const head = actor.node.position.add(new Vector3(0, 2.4, 0));
+    const p = Vector3.Project(head, Matrix.Identity(), scene.getTransformMatrix(), viewport);
+    if (p.z < 0 || p.z > 1) return [];
+    return [{ read, number: i + 1, x: p.x / w, y: p.y / h }];
+  });
+};
 const clubOf = (s: Side) => (s === YOU ? 'you' : 'them') as 'you' | 'them';
 const setIntel = () => hud.intel(state.history[THEM].slice(-3).map(h => h.read));
 setScore(); setIntel(); hud.momentum(state.teams[YOU].momentum); hud.field(fieldStage(), stageZone());
@@ -194,8 +209,7 @@ function restage(s: MatchState, smooth = false): void {
   let maxD = 0;
   for (const id of IDS) {
     const a = sit.actors[id], ac = actors[id]; ac.node.setEnabled(!!a); ac.blob.setEnabled(!!a); if (!a) continue;
-    // sides swap with possession: the carrier's team always attacks the goal the play runs at, so their kits follow them there
-    const side: Side = id === 'hK' ? YOU : id === 'K' ? THEM : (id === 'C' || id === 'A' || id === 'B' || id.startsWith('h')) ? carrierSide : other(carrierSide);
+    const side = sideForActor(id, carrierSide);
     const keeper = id === 'K' || id === 'hK';
     if (smooth && !keeper) { repo!.from[id] = ac.node.position.clone(); repo!.to[id] = [a.at[0], a.at[1]]; repo!.face[id] = (a.face * Math.PI) / 180; repo!.lag[id] = (hash(id) % 7) * 0.045; const dd = Math.hypot(a.at[0] - repo!.from[id].x, a.at[1] - repo!.from[id].z); if (dd > maxD) maxD = dd; } // jog in, staggered starts so the group moves like people, not like a swarm
     else { ac.node.position.set(a.at[0], 0.1, a.at[1]); ac.blob.position.set(a.at[0], 0.13, a.at[1]); } // keepers and real restarts: straight to the spot
@@ -239,8 +253,9 @@ function repoStep(dt: number): void {
     ac.blob.position.set(ac.node.position.x, 0.13, ac.node.position.z);
     const moving = far > 0.25 && f > 0 && f < 1;
     ac.node.rotationQuaternion = Quaternion.FromEulerAngles(0, moving ? Math.atan2(mdx, mdz) : r.face[id], 0); // face the jog, then the staged stance
-    // locomotion follows pace: the far sprints run, the middle distances jog, the short shuffles walk
-    const want = !moving ? 'idle' : far / Math.max(0.4, r.dur) > 4.5 ? 'run' : far / Math.max(0.4, r.dur) > 1.9 ? 'jog' : 'walk';
+    // Keep the carrier's gait purposeful while the ball rides at his feet; teammates can walk short shuffles.
+    const pace = far / Math.max(0.4, r.dur), carrying = id === r.holder && !r.leg;
+    const want = !moving ? 'idle' : outfieldClip(pace, carrying);
     if (want !== r.clip[id]) { r.clip[id] = want; ac.remy?.play(want); }
   }
   // The receiving player remains the next turn's carrier. Only a jammed/drawn play returns it to the sender.
@@ -280,7 +295,7 @@ function begin(name: Phase['name']): void {
     // centre, everything else continues from where the last beat actually left the ball
     const wasKickoff = kickoff; kickoff = false; rollIn = wasKickoff;
     stage = computeStage(state, wasKickoff); stagedKickoff = wasKickoff;
-    ring.progress(null); you = null; tl = null; player = null; pending = null;
+    ring.progress(null); hud.targetBadges([]); you = null; tl = null; player = null; pending = null;
     if (!repo) restage(state, !wasKickoff); // a real restart stages instantly; on continuity turns the jog is already running from the reset phase
     hud.reveal(false); hud.stamp(false); hud.gain(false); hud.enable(false); hud.timer(null); satTarget = 0; stampShown = gainShown = false;
     if (wasKickoff) rollFrom.set(0, 0.22, 0); // a real kick-off: the ball starts ON the centre spot
@@ -289,6 +304,7 @@ function begin(name: Phase['name']): void {
     if (rollIn) ball.position.copyFrom(rollFrom); // kick-off roll from the centre spot
     else if (!repo) ball.position.copyFrom(rollTarget); // nobody had to move: park the ball at the taker
     // on continuity turns the ball is already in the holder's hands — repoStep carries it to the taker
+    if (sc) { const readsLeft = document.querySelector('.comp .kicker'); if (readsLeft) readsLeft.textContent = `${Math.max(0, sc.turns - state.turn)} reads left`; }
     hud.setReads(dockReads()); hud.onPick = r => pick(r as Read);
     hud.field(fieldStage(), stageZone()); hud.caption(wasKickoff ? `KICK-OFF · ${mine ? 'YOUR BALL' : 'THEIR BALL'}` : `${L === 'mid' ? 'MIDFIELD' : mine ? 'IN THEIR BOX' : 'DEFEND YOUR BOX'} · ${mine ? 'YOUR BALL' : 'THEIR BALL'}`, '', clubOf(state.possession));
     if (first) { rig.snap('kickoff_wide', stage.mirror); first = false; } else if (restartWide) { rig.set('kickoff_wide', stage.mirror); restartWide = false; } else rig.set('wide_broadcast', stage.mirror);
@@ -296,10 +312,10 @@ function begin(name: Phase['name']): void {
   if (name === 'freeze') { rig.set(mine ? 'behind_carrier' : 'behind_defender', !mine); hud.caption(mine ? 'YOU HAVE THE BALL' : 'THEY ARE COMING', '', clubOf(state.possession)); satTarget = -40; }
   if (name === 'commit') {
     const o = readsFor(state, THEM); if (!chainMatch) opp = forced && o.includes(forced) ? forced : oppRead(state); rig.set(mine ? 'commit_creep' : 'commit_defend2', !mine);
-    hud.enable(true); hud.prompt(mine ? 'Pick your read' : 'Read their move'); satTarget = -10;
+    hud.enable(true); hud.prompt(mine ? sc ? 'Choose 1, 2, or 3' : 'Pick your read' : 'Read their move'); hud.targetBadges(targetBadges()); satTarget = -10;
   }
   if (name === 'lock') { rig.punch(0.04); hud.timer(null); ring.progress(null); }
-  if (name === 'reveal') { const rr = pending!.result, winner = rr.base === 'neutral' ? 'even' : ((rr.base === 'win' ? rr.carrier : other(rr.carrier)) === YOU ? 'you' : 'them'); hud.reveal(true, you!, opp, winner as 'you' | 'them' | 'even'); hud.caption('READS REVEALED', '', 'you', 1000); hold = timing.hitstopReveal; satTarget = 0; crowd.setMood(0.8); }
+  if (name === 'reveal') { hud.targetBadges([]); const rr = pending!.result, winner = rr.base === 'neutral' ? 'even' : ((rr.base === 'win' ? rr.carrier : other(rr.carrier)) === YOU ? 'you' : 'them'); hud.reveal(true, you!, opp, winner as 'you' | 'them' | 'even', tl!.beat.caption); hold = timing.hitstopReveal; satTarget = 0; crowd.setMood(0.8); }
   if (name === 'consequence') {
     hud.reveal(false); const b = tl!.beat; hud.caption(b.caption, b.tone, clubOf(pending!.result.carrier), b.dur * 1000 - 300);
     player = new BeatPlayer(actors, ball, b, { punch: a => rig.punch(a), wipe: () => hud.wipe(), hitstop: () => {}, shot: s => rig.set(s, tl!.stage.mirror) }, stageSituation(tl!.layout, tl!.stage, stagedKickoff).actors);
@@ -367,11 +383,19 @@ const FAST = Math.max(1, Math.min(8, Number(q.get('fast') ?? 1) || 1)); // dev o
 function update(dt: number): void {
   dt *= FAST;
   sat += (satTarget - sat) * Math.min(1, dt * 6); cc.globalSaturation = sat;
-  { const live = !ended && ['freeze', 'commit', 'lock', 'reveal'].includes(phase.name); ring.follow(live ? (youCarry() ? actors.C : actors.dC).node.position : null); }
+  {
+    let carrier: string | null = null;
+    if (!ended && phase.name === 'consequence' && player) carrier = player.carrierAt();
+    else if (!ended && phase.name === 'reset' && handoff?.holder) carrier = handoff.holder;
+    else if (!ended && repo) carrier = !repo.leg && repo.holder && !repo.collect ? repo.holder : null;
+    else if (!ended && ['freeze', 'commit', 'lock', 'reveal'].includes(phase.name)) carrier = youCarry() ? 'C' : 'dC';
+    ring.follow(carrier ? actors[carrier]?.node.position ?? null : null);
+  }
   { const sp = dt > 0 ? Vector3.Distance(ball.position, lastBall) / dt : 0, fly = !ended && (phase.name === 'consequence' || phase.name === 'replay') && sp > 9; lastBall.copyFrom(ball.position); if (fly !== trailOn) { trailOn = fly; trail.on(fly); } }
   if (ended) return;
   if (hold > 0) { hold -= dt; return; }
   phase.t += dt; const p = phase, f = Math.min(1, p.t / p.dur);
+  if (p.name === 'commit' && youCarry()) hud.targetBadges(targetBadges());
   if (!player) { if (repo) repoStep(dt); else faceCarrier(dt); } // the jog moves the whole cast; otherwise the carrier tracks the ball
   if (!player && !ended) hud.field(fieldStage(), stageZone()); // the mini-map glides with the play as it repositions
   if (p.name === 'broadcast' && rollIn) { const s = rollFrom, k = 1 - (1 - f) * (1 - f); ball.position.set(s.x + (rollTarget.x - s.x) * k, 0.22, s.z + (rollTarget.z - s.z) * k); } // the kick-off roll only happens on real restarts; on continuity turns the ball is already at his feet

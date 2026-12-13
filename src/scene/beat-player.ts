@@ -1,20 +1,53 @@
 import { Vector3, Quaternion } from '@babylonjs/core/Maths/math.vector';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { Actor } from './actors';
-import type { Beat, Ease } from '../director/director';
+import type { BallSeg, Beat, Ease } from '../director/director';
 
 const ease = (e: Ease | undefined, t: number) => { t = Math.max(0, Math.min(1, t)); return e === 'in' ? t * t : e === 'out' ? 1 - (1 - t) * (1 - t) : t * t * (3 - 2 * t); };
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 /** Keeper movement tuning: metres per second above which a sideways move becomes a dive; +1 or -1 to flip which way is left. */
 const GK_DIVE_SPEED = 4.2, GK_SIDE_SIGN = 1;
 /** Outfield locomotion tiers: metres per second at which a travel becomes a run, and below which it is a walk. */
 const RUN_SPEED = 4.5, WALK_SPEED = 1.9;
+const supportTuning = (id: string) => id.startsWith('hD') ? { forward: 0.045, min: -0.75, max: 1.4, lateral: 0.08, width: 1.5 }
+  : id.startsWith('hM') ? { forward: 0.085, min: -1.2, max: 2.4, lateral: 0.22, width: 2.6 }
+    : id === 'hS1' ? { forward: 0.025, min: -0.5, max: 1, lateral: 0.3, width: 3.5 }
+      : id.startsWith('aD') ? { forward: 0.12, min: -0.5, max: 3, lateral: 0.16, width: 2.5 }
+        : id.startsWith('aF') ? { forward: 0.025, min: -0.3, max: 0.8, lateral: 0.1, width: 2 }
+          : null;
+
+/** Off-ball roles make small, ball-aware adjustments without abandoning their formation lanes. */
+export function offBallPosition(id: string, base: readonly [number, number], ball: readonly [number, number], attackSign: number): [number, number] {
+  const tuning = supportTuning(id);
+  if (!tuning) return [base[0], base[1]];
+  const ahead = (ball[0] - base[0]) * attackSign;
+  const advance = clamp(ahead * tuning.forward, tuning.min, tuning.max);
+  const lateral = clamp((ball[1] - base[1]) * tuning.lateral, -tuning.width, tuning.width);
+  return [base[0] + attackSign * advance, base[1] + lateral];
+}
+
+export function activeCarrier(ball: readonly Pick<BallSeg, 'carry' | 't0'>[], t: number): string | null {
+  let active = ball[0];
+  for (const segment of ball) if (t >= segment.t0) active = segment;
+  return active?.carry ?? null;
+}
+
+export function outfieldClip(speed: number, carryingBall = false): string {
+  if (speed > RUN_SPEED) return 'run';
+  return carryingBall || speed > WALK_SPEED ? 'jog' : 'walk';
+}
 export interface Hooks { punch(a: number): void; wipe(): void; hitstop(s: number): void; shot(name: string): void }
 
 /** Plays a Beat (pure data) on the actors and the ball. Nothing here decides an outcome. */
 export class BeatPlayer {
   t = 0; private fxDone = new Set<number>(); private cueDone = new Set<number>(); private shotIdx = -1; private kicked = false; private hold = 0; private lastPos = new Map<string, Vector3>();
   private moving = new Map<string, string>(); private clipLock = new Map<string, number>();
-  constructor(private actors: Record<string, Actor>, private ball: Mesh, private beat: Beat, private hooks: Hooks, private sitActors: Record<string, { at: number[] }>) {}
+  private readonly attackSign: number;
+  constructor(private actors: Record<string, Actor>, private ball: Mesh, private beat: Beat, private hooks: Hooks, private sitActors: Record<string, { at: number[] }>) {
+    const forward = new Vector3(0, 0, 1);
+    forward.rotateByQuaternionToRef(actors.C.node.rotationQuaternion ?? Quaternion.Identity(), forward);
+    this.attackSign = forward.x < 0 ? -1 : 1;
+  }
 
   /** Kick clip for the carrier, from the attacking read that opens the beat key. */
   private kickClip(): string {
@@ -23,8 +56,10 @@ export class BeatPlayer {
   }
   private isKeeper(a: Actor): boolean { return a.name === 'K' || a.name === 'hK'; }
   private idleClip(a: Actor): string { return this.isKeeper(a) ? 'gk_idle' : 'idle'; }
-  /** Outfield travel clip from speed: sprint reads as run, everything quicker than a shuffle as jog, the rest as walk. */
-  private runClip(sp: number): string { return sp > RUN_SPEED ? 'run' : sp > WALK_SPEED ? 'jog' : 'walk'; }
+  private carriesBall(id: string, t: number): boolean {
+    return activeCarrier(this.beat.ball, t) === id;
+  }
+  carrierAt(t = this.t): string | null { return activeCarrier(this.beat.ball, t); }
   /** Keeper clip from his velocity in his own frame: he keeps facing the play, slides sideways with strafe, dives when the move is fast, and only jogs when he goes forward or back.
    *  If left and right look swapped in a match, flip GK_SIDE_SIGN. */
   private keeperClip(a: Actor, dx: number, dz: number, sp: number): { clip: string; once: boolean } {
@@ -81,7 +116,11 @@ export class BeatPlayer {
       else if (a.clip) a.clip.start(false, 1.6, a.clip.from, a.clip.to, false);
     }
     for (const id of Object.keys(this.sitActors)) {
-      const a = this.actors[id], [x, z] = this.actorPos(id, t), prev = this.lastPos.get(id) ?? new Vector3(x, 0, z);
+      const a = this.actors[id], base = this.actorPos(id, t), target = offBallPosition(id, base, [this.ball.position.x, this.ball.position.z], this.attackSign);
+      const previous = this.lastPos.get(id), tuning = supportTuning(id);
+      const follow = tuning && previous ? 1 - Math.exp(-Math.max(0, dt) * 2.5) : 1;
+      const x = previous ? previous.x + (target[0] - previous.x) * follow : target[0], z = previous ? previous.z + (target[1] - previous.z) * follow : target[1];
+      const prev = previous ?? new Vector3(x, 0, z);
       const dx = x - prev.x, dz = z - prev.z, sp = dt > 0 ? Math.hypot(dx, dz) / dt : 0;
       a.node.position.set(x, 0.1 + (sp > 1.5 ? 0.05 * Math.abs(Math.sin(t * 11)) : 0), z); a.blob.position.set(x, 0.13, z);
       if (sp > 0.8 && !this.isKeeper(a)) { const q = Quaternion.FromEulerAngles(0, Math.atan2(dx, dz), 0); a.node.rotationQuaternion = Quaternion.Slerp(a.node.rotationQuaternion ?? q, q, Math.min(1, dt * 8)); }
@@ -90,7 +129,7 @@ export class BeatPlayer {
         const lock = this.clipLock.get(id) ?? 0;
         if (t >= lock) {
           let want = this.idleClip(a), once = false;
-          if (sp > 0.9) { if (this.isKeeper(a)) ({ clip: want, once } = this.keeperClip(a, dx, dz, sp)); else want = this.runClip(sp); }
+          if (sp > (tuning ? 0.12 : 0.9)) { if (this.isKeeper(a)) ({ clip: want, once } = this.keeperClip(a, dx, dz, sp)); else want = outfieldClip(sp, this.carriesBall(id, t)); }
           if (want !== this.moving.get(id)) {
             this.moving.set(id, want);
             if (once) { a.remy.play(want, { loop: false, speed: 1.4 }); this.clipLock.set(id, t + 0.8); } else a.remy.play(want);

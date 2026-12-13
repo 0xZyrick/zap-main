@@ -28,6 +28,8 @@ const KEY = import.meta.env.VITE_POSTHOG_KEY ?? import.meta.env.VITE_POSTHOG_PRO
 let ph: PostHog | null = null;
 const queue: [string, Props | undefined][] = [];
 
+if (!KEY) console.warn('[ZAP analytics] PostHog is disabled: set VITE_POSTHOG_KEY in the build environment and redeploy.');
+
 if (KEY) {
   // Lazy: no key, no download. With a key the SDK streams in alongside the first paint.
   import('posthog-js').then(m => {
@@ -42,7 +44,7 @@ if (KEY) {
       ph = m.posthog;
       queue.splice(0).forEach(([e, p]) => ph!.capture(e, p ?? {}));
     } catch (e) { console.warn('PostHog did not start', e); queue.length = 0; }
-  }).catch(() => { queue.length = 0; });
+  }).catch(e => { console.warn('PostHog SDK failed to load', e); queue.length = 0; });
 }
 
 /** Fire one named event. Extra properties are optional; events queue until the SDK is ready. */

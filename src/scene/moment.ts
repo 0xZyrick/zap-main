@@ -69,7 +69,7 @@ function begin(name: Phase['name']): void {
   if (name === 'freeze') { rig.set(kind === 'defend' ? 'behind_defender' : 'behind_carrier'); hud.caption(SIT.caption); satTarget = -40; }
   if (name === 'commit') { opp = forced ?? READS[Math.floor(rnd() * 3)]; rig.set(kind === 'defend' ? 'commit_defend' : 'commit_creep'); paths.show(true); hud.enable(true); hud.caption(kind === 'defend' ? 'GUESS THEIR MOVE' : 'PICK A PATH'); satTarget = -10; }
   if (name === 'lock') { rig.punch(0.06); hud.timer(null); }
-  if (name === 'reveal') { hud.reveal(true, you!, opp); hud.caption('THE BLUFF IS CALLED'); hold = TIMING.hitstopReveal; satTarget = 0; crowd.setMood(0.8); }
+  if (name === 'reveal') { const verdict = tl!.tone === 'same' ? 'even' : tl!.tone === 'win' ? 'you' : 'them'; hud.reveal(true, you!, opp, verdict, tl!.beat.caption); hold = TIMING.hitstopReveal; satTarget = 0; crowd.setMood(0.8); }
   if (name === 'consequence') {
     hud.reveal(false); paths.show(false); const b = tl!.beat; hud.caption(b.caption, b.tone);
     const fxT = b.fx.map(f => f.t); stampAt = tl!.goal ? Math.max(1.3, ...fxT) : kind === 'mid' ? 1.3 : fxT.length ? Math.min(...fxT) + 0.3 : b.dur - 1;

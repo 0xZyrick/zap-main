@@ -9,6 +9,7 @@ const env = (import.meta as unknown as { env?: Record<string, string | undefined
 const APP_ID = env.VITE_PRIVY_APP_ID, CLIENT_ID = env.VITE_PRIVY_CLIENT_ID;
 const NETWORK = env.VITE_STARKNET_NETWORK === 'mainnet' ? 'mainnet' : 'sepolia';
 export const demo = !APP_ID;
+const OAUTH_RETURN_ROUTE = 'zap.oauth.return.route';
 
 type PrivyClient = import('@privy-io/js-sdk-core').default;
 let client: Promise<PrivyClient> | null = null;
@@ -27,7 +28,19 @@ export const verifyCode = async (email: string, code: string): Promise<void> => 
 /** Leaves the page for Google; `finishRedirect` picks it up on the way back. */
 export async function googleStart(): Promise<void> {
   const { url } = await (await privy()).auth.oauth.generateURL('google', location.origin + location.pathname);
+  try {
+    const route = (history.state as { route?: unknown } | null)?.route;
+    if (typeof route === 'string') sessionStorage.setItem(OAUTH_RETURN_ROUTE, route);
+  } catch { /* sign-in still works if session storage is unavailable */ }
   location.assign(url);
+}
+/** Return the app route saved before the Google redirect, if the browser preserved session storage. */
+export function takeOAuthReturnRoute(): string | null {
+  try {
+    const route = sessionStorage.getItem(OAUTH_RETURN_ROUTE);
+    sessionStorage.removeItem(OAUTH_RETURN_ROUTE);
+    return route;
+  } catch { return null; }
 }
 /** True when this page load is the return from Google and sign-in succeeded. */
 export async function finishRedirect(): Promise<boolean> {
