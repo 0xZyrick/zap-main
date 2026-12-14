@@ -52,6 +52,13 @@ export async function finishRedirect(): Promise<boolean> {
   return true;
 }
 
+/** Stable opaque identifier for analytics; deliberately excludes email and wallet details. */
+export async function analyticsUserId(): Promise<string | null> {
+  if (demo) return null;
+  const { user } = await (await privy()).user.get();
+  return user?.id ?? null;
+}
+
 async function token(): Promise<string> {
   const t = await (await privy()).getAccessToken();
   if (!t) throw new Error('Your sign-in has expired. Sign in again.');

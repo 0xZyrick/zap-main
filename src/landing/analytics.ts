@@ -28,8 +28,9 @@ if (KEY) {
       m.posthog.init(KEY, {
         api_host: import.meta.env.VITE_POSTHOG_HOST ?? 'https://us.i.posthog.com',
         defaults: '2026-08-30', // PostHog's current recommended settings; the two explicit flags below still win
-        capture_pageview: false, // `landing_view` is sent explicitly, with the properties we want
+        capture_pageview: 'history_change',
         autocapture: false, // named events only: every number in the dashboard is a decision
+        person_profiles: 'always',
         persistence: 'localStorage+cookie',
       });
       ph = m.posthog;

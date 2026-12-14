@@ -17,7 +17,7 @@ import * as account from '../chain/account';
 import { CHAIN, FORMATION_IDX } from '../chain/config';
 import * as chain from '../chain/wallet';
 import { warmServices } from '../chain/warmup';
-import { track, trackAppOpen } from './analytics';
+import { identifyUser, resetIdentity, track, trackAppOpen } from './analytics';
 import { routeHistoryUrl } from './route-history';
 import { bySlug, dailyScenario, sponsorFor, type Scenario } from '../challenges/scenarios';
 import type { Result } from './store';
@@ -515,7 +515,15 @@ function makeWallet(): Promise<void> {
 }
 const needsWallet = () => { const p = load().pass; return !!p && !p.demo && !p.address; };
 /** Signed in: start the wallet and get the player to a club while it is made. */
-function joined(returnRoute?: Route): void {
+async function identifyAccount(): Promise<void> {
+  if (account.demo) return;
+  try {
+    const userId = await account.analyticsUserId();
+    if (userId) identifyUser(userId);
+  } catch (e) { console.warn('[ZAP analytics] Could not identify signed-in user', e); }
+}
+async function joined(returnRoute?: Route): Promise<void> {
+  await identifyAccount();
   track('sign_in_completed');
   leaveMatch(); document.querySelector('.sheet')?.remove();
   update(x => { x.pass = { demo: account.demo, ...(x.pass?.demo === account.demo ? { address: x.pass.address } : {}) }; });
@@ -531,7 +539,7 @@ function signInSheet(): void {
     ? `${head}<p><b>Demo mode.</b> Sign-in keys are not set up on this build, so no real login happens and no wallet is made.</p><button class="btn" id="demo">Continue with a demo account</button><button class="btn ghost" id="no">Not now</button>`
     : `${head}<button class="btn paper" id="google">Continue with Google</button><form id="mail"><input class="field mail" id="email" type="email" autocomplete="email" placeholder="Email address" required><button class="btn ghost">Email me a code</button></form><form id="otp" hidden><input class="field" id="code" inputmode="numeric" autocomplete="one-time-code" placeholder="6-digit code" required><button class="btn">Sign in</button></form><div class="err" role="alert"></div><button class="btn ghost" id="no">Not now</button>`);
   $('#no', s).addEventListener('click', () => s.remove());
-  if (account.demo) return void $('#demo', s).addEventListener('click', () => joined());
+  if (account.demo) return void $('#demo', s).addEventListener('click', () => { void joined(); });
   const err = $('.err', s), run = async (job: () => Promise<void>, fail: string) => {
     err.textContent = ''; s.classList.add('busy');
     try { await job(); } catch (e) { console.warn(e); err.textContent = fail; }
@@ -540,7 +548,7 @@ function signInSheet(): void {
   const email = () => $<HTMLInputElement>('#email', s).value.trim();
   $('#google', s).addEventListener('click', () => void run(account.googleStart, 'Google sign-in did not start. Check your connection and try again.'));
   $('#mail', s).addEventListener('submit', ev => { ev.preventDefault(); void run(async () => { await account.sendCode(email()); $('#otp', s).hidden = false; $('#code', s).focus(); }, 'The code was not sent. Check the address and try again.'); });
-  $('#otp', s).addEventListener('submit', ev => { ev.preventDefault(); void run(async () => { await account.verifyCode(email(), $<HTMLInputElement>('#code', s).value.trim()); joined(); }, 'That code did not work.'); });
+  $('#otp', s).addEventListener('submit', ev => { ev.preventDefault(); void run(async () => { await account.verifyCode(email(), $<HTMLInputElement>('#code', s).value.trim()); await joined(); }, 'That code did not work.'); });
 }
 /** After sign-in (and between seasons): pick one of the eight clubs. */
 function pickSheet(): void {
@@ -567,7 +575,7 @@ function pickSheet(): void {
   label(); wallet();
 }
 async function leaveAccount(): Promise<void> {
-  await account.signOut(); making = null; chain.resetChain(); update(x => { delete x.pass; });
+  await account.signOut(); resetIdentity(); making = null; chain.resetChain(); update(x => { delete x.pass; });
   document.querySelector('.sheet')?.remove(); leaveMatch(); go('home', false);
 }
 function settingsSheet(): void {
@@ -600,7 +608,7 @@ root.addEventListener('click', ev => {
   else if (a === 'back') { if (!kicking) history.back(); }
   else if (a === 'kick') { track('kickoff_click'); if (challengeNow) void startChallenge(); else void startMatch(); }
   else if (a === 'retry') { if (lastSettle) void runSettle(lastSettle.input, lastSettle.at); }
-  else if (a === 'join') { if (holder()) joined(); else signInSheet(); }
+  else if (a === 'join') { if (holder()) void joined(); else signInSheet(); }
   else if (a === 'free') { track('free_play_click'); freeNow = null; go('free'); }
   else if (a === 'freenext') { leaveMatch(); freeNow = null; go('free', false); }
   else if (a === 'freeback') { leaveMatch(); freeNow = null; go('home', false); }
@@ -632,13 +640,14 @@ async function boot(): Promise<void> {
     if (back) {
       const savedRoute = account.takeOAuthReturnRoute();
       const resume = validRoute(savedRoute) && savedRoute !== 'match' && savedRoute !== 'free' ? savedRoute : 'home';
-      joined(resume);
+      await joined(resume);
       return;
     }
     signInSheet();
     return;
   }
   await intro();
+  if (holder() && !account.demo) await identifyAccount();
   if (challengeNow) track('challenge_link_opened', { slug: challengeNow.slug, from: q.get('from') ?? 'link' });
   if (challengeNow) { route = 'challenge'; render(); } else if (holder() && (!load().club || needsWallet())) pickSheet();
   else if (chainReady() && chain.hasUnsettled()) void chain.settleWithRetries().catch(e => console.warn('settle on boot', e)); // the tab was closed before the result was recorded

@@ -23,10 +23,25 @@
  *  tracks it once here — standalone match runs (dev/testing) track directly, never both. */
 type PostHog = typeof import('posthog-js')['posthog'];
 type Props = Record<string, string | number | boolean>;
+type Command =
+  | { type: 'capture'; event: string; props?: Props }
+  | { type: 'identify'; userId: string }
+  | { type: 'reset' };
 
 const KEY = import.meta.env.VITE_POSTHOG_KEY ?? import.meta.env.VITE_POSTHOG_PROJECT_TOKEN ?? '';
 let ph: PostHog | null = null;
-const queue: [string, Props | undefined][] = [];
+const queue: Command[] = [];
+
+function send(command: Command): void {
+  if (!ph) { if (KEY) queue.push(command); return; }
+  try {
+    if (command.type === 'capture') ph.capture(command.event, command.props ?? {});
+    else if (command.type === 'identify') ph.identify(command.userId);
+    else ph.reset();
+  } catch (e) {
+    if (command.type !== 'capture') console.warn(`[ZAP analytics] PostHog ${command.type} failed`, e);
+  }
+}
 
 if (!KEY) console.warn('[ZAP analytics] PostHog is disabled: set VITE_POSTHOG_KEY in the build environment and redeploy.');
 
@@ -37,20 +52,30 @@ if (KEY) {
       m.posthog.init(KEY, {
         api_host: import.meta.env.VITE_POSTHOG_HOST ?? 'https://us.i.posthog.com',
         defaults: '2026-08-30', // PostHog's current recommended settings; the two explicit flags below still win
-        capture_pageview: false, // `app_open` is sent explicitly, with the properties we want
+        capture_pageview: 'history_change',
         autocapture: false, // the app is a game shell; named events only, no noise
+        person_profiles: 'always',
         persistence: 'localStorage+cookie',
       });
       ph = m.posthog;
-      queue.splice(0).forEach(([e, p]) => ph!.capture(e, p ?? {}));
+      queue.splice(0).forEach(send);
     } catch (e) { console.warn('PostHog did not start', e); queue.length = 0; }
   }).catch(e => { console.warn('PostHog SDK failed to load', e); queue.length = 0; });
 }
 
 /** Fire one named event. Extra properties are optional; events queue until the SDK is ready. */
 export function track(event: string, props?: Props): void {
-  if (!ph) { if (KEY) queue.push([event, props]); return; }
-  try { ph.capture(event, props ?? {}); } catch { /* analytics must never break the game */ }
+  send({ type: 'capture', event, props });
+}
+
+/** Link anonymous activity to a signed-in account using its opaque provider ID. */
+export function identifyUser(userId: string): void {
+  if (userId) send({ type: 'identify', userId });
+}
+
+/** Start a fresh anonymous identity after sign-out. */
+export function resetIdentity(): void {
+  send({ type: 'reset' });
 }
 
 /** One `app_open` per load, tagged with whether a season is already under way. Reads the save store

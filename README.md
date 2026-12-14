@@ -151,7 +151,7 @@ Season pass flow: Privy social sign-in in the browser, then the local service (`
 
 ## Analytics
 
-PostHog is wired through thin wrappers (`src/landing/analytics.ts`, `src/app/analytics.ts`) with `capture_pageview: false` and `autocapture: false` — only named events are sent:
+PostHog is wired through thin wrappers (`src/landing/analytics.ts`, `src/app/analytics.ts`). Pageviews (including in-app route changes) and anonymous visitor profiles are enabled so PostHog can populate its visitor and session analytics; broad click autocapture stays off. After real sign-in, the app identifies the user with Privy's opaque user ID (no email or wallet address), and resets the PostHog identity on sign-out.
 
 - Landing: `landing_view`, `section_view`, `scroll_depth`, `cta_click`, `club_card_click`, `faq_open`
 - App: `app_open`, `free_play_click`, `sign_in_started`, `sign_in_completed`, `club_picked`, `kickoff_click`, `full_time`
