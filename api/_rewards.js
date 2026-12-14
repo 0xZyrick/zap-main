@@ -1,8 +1,35 @@
-import { neon } from '@neondatabase/serverless';
+import { get, put } from '@vercel/blob';
 
 const MILESTONES = new Map([[5, 25], [10, 50], [25, 100], [50, 200]]);
 const fail = (status, message) => Object.assign(new Error(message), { status });
-let database;
+
+function rewardPath(userId) {
+  return `zap-rewards/${Buffer.from(userId).toString('base64url')}.json`;
+}
+
+async function readRewardLedger(userId) {
+  try {
+    const result = await get(rewardPath(userId), { access: 'private', useCache: false });
+    if (result.statusCode !== 200 || !result.stream) return { rewards: [], etag: null };
+    const text = await new Response(result.stream).text();
+    const parsed = JSON.parse(text);
+    if (!Array.isArray(parsed)) return { rewards: [], etag: result.blob.etag };
+    const rewards = parsed.filter(item => {
+      const expected = rewardDetails(item?.kind, item?.id);
+      return expected && item.coins === expected.coins && item.label === expected.label;
+    });
+    return { rewards: deduplicateRewards(rewards), etag: result.blob.etag };
+  } catch (error) {
+    if (error?.code === 'BLOB_NOT_FOUND') return { rewards: [], etag: null };
+    throw error;
+  }
+}
+
+function deduplicateRewards(rewards) {
+  const unique = new Map();
+  for (const reward of rewards) unique.set(reward.id, reward);
+  return [...unique.values()];
+}
 
 function rewardDetails(kind, id) {
   if (kind === 'match' && /^match:.+:played$/.test(id)) return { coins: 10, label: 'Match completed' };
@@ -31,21 +58,26 @@ export function validateRewardClaims(value) {
 }
 
 export async function syncRewardClaims(userId, claims) {
-  if (!process.env.DATABASE_URL) throw fail(503, 'Reward database is not configured');
-  database ??= neon(process.env.DATABASE_URL);
-  if (claims.length) {
-    await database`
-      INSERT INTO zap_coin_rewards (privy_user_id, reward_id, kind, coins, label)
-      SELECT ${userId}, claim.id, claim.kind, claim.coins, claim.label
-      FROM jsonb_to_recordset(${JSON.stringify(claims)}::jsonb) AS claim(id text, kind text, coins integer, label text)
-      ON CONFLICT (privy_user_id, reward_id) DO NOTHING
-    `;
+  if (!process.env.BLOB_READ_WRITE_TOKEN) throw fail(503, 'Vercel Blob reward storage is not configured');
+
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const stored = await readRewardLedger(userId);
+    const rewards = deduplicateRewards([...stored.rewards, ...claims]);
+
+    try {
+      await put(rewardPath(userId), JSON.stringify(rewards), {
+        access: 'private',
+        addRandomSuffix: false,
+        allowOverwrite: true,
+        ...(stored.etag ? { ifMatch: stored.etag } : {}),
+        contentType: 'application/json',
+        cacheControlMaxAge: 0,
+      });
+      return rewards;
+    } catch (error) {
+      if (error?.statusCode !== 412 && error?.status !== 412) throw error;
+    }
   }
-  const rows = await database`
-    SELECT reward_id, kind, coins, label
-    FROM zap_coin_rewards
-    WHERE privy_user_id = ${userId}
-    ORDER BY created_at, reward_id
-  `;
-  return rows.map(row => ({ id: row.reward_id, kind: row.kind, coins: Number(row.coins), label: row.label }));
+
+  throw fail(409, 'Reward storage changed repeatedly; please retry');
 }
