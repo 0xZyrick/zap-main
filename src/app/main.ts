@@ -207,11 +207,11 @@ function creditMatchRewards(matchId: string, score: { you: number; them: number 
 function rewardNotice(earned: CoinReward[], balance: number): string {
   if (!earned.length) return '';
   const total = earned.reduce((sum, reward) => sum + reward.coins, 0);
-  return `<div class="coin-earned" role="status"><img src="/brand/zap-coin.jpg" alt="" draggable="false"><div><b>+${total} ZAP COINS</b><small>${earned.map(reward => `${reward.label} +${reward.coins}`).join(' · ')}</small></div><span>Balance ${balance.toLocaleString()}</span></div>`;
+  return `<div class="coin-earned" role="status"><img src="/brand/zap-coin.png" alt="" draggable="false"><div><b>+${total} ZAP COINS</b><small>${earned.map(reward => `${reward.label} +${reward.coins}`).join(' · ')}</small></div><span>Balance ${balance.toLocaleString()}</span></div>`;
 }
 function coinPill(): string {
   const balance = visibleCoinBalance();
-  return `<span class="coin-balance" aria-label="${balance} ZAP Coins"><img src="/brand/zap-coin.jpg" alt="" draggable="false"><span><b>${balance.toLocaleString()}</b><small>ZAP COINS</small></span></span>`;
+  return `<span class="coin-balance" aria-label="${balance} ZAP Coins"><img src="/brand/zap-coin.png" alt="" draggable="false"><span><b>${balance.toLocaleString()}</b><small>ZAP COINS</small></span></span>`;
 }
 /** The two signals for the compact report: reads won and the peak momentum LEVEL (clamped like the engine's, so the % stays honest). */
 export interface Sig { rw: number; rt: number; mp: number; kr?: string; late?: boolean }
@@ -447,7 +447,7 @@ function challengeScreen(): string {
     <span class="ch-kick">CHALLENGE · ${sc.turns} READS</span>
     <h1>${sc.title}</h1>
     <div class="ch-objective"><span>Your mission</span><b>${sc.win.label}</b></div>
-    ${dailyReward ? `<div class="ch-reward"><img src="/brand/zap-coin.jpg" alt="" draggable="false"><span>Clear today's daily mission for <b>+15 ZAP Coins</b></span></div>` : ''}
+    ${dailyReward ? `<div class="ch-reward"><img src="/brand/zap-coin.png" alt="" draggable="false"><span>Clear today's daily mission for <b>+15 ZAP Coins</b></span></div>` : ''}
     <div class="ch-situation">
       <div><small>Starts</small><b>${sc.start.minute}'</b></div>
       <div class="ch-start-score"><small>Score</small><b>${sc.start.you}–${sc.start.them}</b></div>
