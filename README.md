@@ -53,6 +53,7 @@ Copy `.env.example` to `.env`. **Everything is optional** — with an empty `.en
 | `VITE_PRIVY_APP_ID` / `VITE_PRIVY_CLIENT_ID` | Privy sign-in (Google / email). Empty = clearly-labelled practice account, no wallet. |
 | `VITE_STARKNET_NETWORK` | Network preset for the wallet (default `sepolia`). |
 | `PRIVY_APP_ID` / `PRIVY_APP_SECRET` | Server-side Privy keys — never shipped to the browser. |
+| `DATABASE_URL` | Server-only Neon pooled PostgreSQL connection string for the signed-in ZAP Coins ledger. Apply `db/migrations/001_zap_coin_rewards.sql` to the Neon database first. |
 | `PORT` | Port for `npm run server` (default 8787). |
 | `VITE_GATEWAY_URL` | Sponsor gateway: SNIP-29 / AVNU-style paymaster every on-chain call goes through. Also health-pinged on page load to wake it up. |
 | `VITE_BOT_URL` | Bot service that plays the away side (must allow your origin and answer `GET /health`). Also health-pinged on load. |
@@ -118,6 +119,8 @@ Pick a club at sign-in and you play the season's fixtures; free play is always a
 The engine supports it natively: `createMatch(..., { start, totalTurns })` seeds the clock from the scenario minute (`clockPlan(seed, total, startMinute)`, bit-identical to the classic plan at start 0), and `styleRead` gives the AI its scenario personality. Win conditions are judged from the full-time score alone (`judge`), so a shared link stays verifiable. Add an object to `SCENARIOS` and the board, the app shell and the share card all pick it up — no progression locks, no leaderboards, every challenge stands alone.
 
 **Challenge board** — `/daily` (and `/challenge/[slug]` on Vercel rewrites) renders the coach's clipboard: today's challenge pinned on top (rotates by day of year), the full board below. PLAY CHALLENGE hands off to `/play/challenge/slug`, which plays the scenario with no sign-in, no league writes and no free-play meter.
+
+**ZAP Coins** — a participation-first game-points system: each completed league, free-play, or challenge match earns **10 coins**, with **5 extra for a match win** (losses and draws still earn participation coins). Clearing the featured daily challenge earns **15 extra coins once per local calendar day**. Match milestones award **25 at 5 matches, 50 at 10, 100 at 25, and 200 at 50**. Guest/demo claims stay on this device; signing in syncs them to the Neon ledger keyed to the verified Privy account, so the balance follows that social login across devices. The balance appears in the hub, club record, and full-time results. Claims are deduplicated, but match results are client-reported and not independently verified. These points are not transferable, redeemable, or an on-chain token; tournaments are not implemented yet, so tournament bonuses are not active.
 
 **Shareable match card + link** — every full-time card (league, free play, challenge) has **Share match card** and **Copy link**. The card is a 1080 x 1350 canvas poster (verdict headline, score, the two signals, the dare-a-friend banner); the link carries the whole result as a compact base64url payload (`src/app/share.ts` → `matchPayload`), so `/vs/[id]?d=…` renders the snapshot on any device with no backend. The hub's MATCH REPORT slot shows the compact verdict card after a match (scoreline + reads + momentum peak) or the empty-state hook with PLAY MATCH / DAILY CHALLENGE before the first one.
 

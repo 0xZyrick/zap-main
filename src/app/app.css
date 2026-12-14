@@ -55,6 +55,11 @@ button { font:inherit; color:inherit; border:0; background:none; cursor:pointer;
 .top { position:relative; z-index:2; display:flex; align-items:center; gap:12px; padding:calc(14px + env(safe-area-inset-top)) var(--g) 10px; }
 .top .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:italic 800 28px/1 var(--display); text-transform:uppercase; }
 .top .nm small { display:block; margin-top:3px; font:600 13px var(--body); font-style:normal; letter-spacing:.04em; color:var(--dim); text-transform:none; }
+.coin-balance { display:flex; flex:none; align-items:center; gap:6px; padding:4px 9px; background:rgba(163,245,34,.12); border:1px solid rgba(163,245,34,.38); color:var(--lime); clip-path:var(--cut); }
+.coin-balance img { width:25px; height:25px; }
+.coin-balance > span { display:flex; flex-direction:column; align-items:flex-start; gap:1px; }
+.coin-balance b { font:italic 800 17px/1 var(--display); font-variant-numeric:tabular-nums; }
+.coin-balance small { font:700 8px/1 var(--body); letter-spacing:.08em; }
 .top .gear { width:42px; height:42px; background:var(--panel); border:1px solid var(--line); display:grid; place-items:center; clip-path:var(--cut); }
 .top .brand { display:none; }
 .view { position:relative; z-index:1; flex:1; overflow-y:auto; padding:6px var(--g) 20px; -webkit-overflow-scrolling:touch; } .view > * { width:100%; max-width:760px; margin-left:auto; margin-right:auto; }
@@ -251,6 +256,12 @@ button { font:inherit; color:inherit; border:0; background:none; cursor:pointer;
 .result { align-items:flex-start; } .result .paper.ft { max-width:520px; margin:auto; position:relative; padding-top:22px; }
 .ft .stripe { position:absolute; top:0; left:0; right:0; height:8px; background:linear-gradient(90deg,var(--lime) 0 30%,var(--ink) 30%); }
 .ft .scoreline { display:flex; align-items:center; justify-content:center; gap:18px; } .ft .scoreline .sc { margin:0; font-size:64px; }
+.coin-earned { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 11px; background:rgba(163,245,34,.16); border:1px solid rgba(89,125,24,.35); border-left:4px solid #6b951d; border-radius:3px; }
+.coin-earned img { width:32px; height:32px; flex:none; }
+.coin-earned > div { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.coin-earned b { font:italic 800 20px/1 var(--display); }
+.coin-earned small,.coin-earned > span { color:#4a4e57; font:600 11px/1.3 var(--body); }
+.coin-earned > span { flex:none; text-align:right; }
 .settlerow { display:flex; justify-content:center; min-height:32px; }
 .settle { display:inline-flex; align-items:center; gap:8px; height:30px; padding:0 16px; font:700 13px var(--body); letter-spacing:.08em; text-transform:uppercase; clip-path:var(--cut); background:var(--ink); color:#fff; }
 .settle small { font:600 11px var(--body); letter-spacing:.04em; text-transform:none; color:var(--dim); }
@@ -291,6 +302,7 @@ button { font:inherit; color:inherit; border:0; background:none; cursor:pointer;
 .lobby { position:absolute; inset:0; display:flex; flex-direction:column; overflow:auto; background:linear-gradient(rgba(11,20,40,.25),rgba(11,20,40,.92) 70%),url(/art/stadium-blue.jpg) center top/cover; }
 .shell .lobby { z-index:3; }
 .lb-top { display:flex; align-items:center; justify-content:space-between; padding:calc(16px + env(safe-area-inset-top)) var(--g) 0; } .lb-top img { height:40px; } .lb-top .gear { width:42px; height:42px; background:var(--panel); border:1px solid var(--line); display:grid; place-items:center; clip-path:var(--cut); }
+.lb-top .coin-balance { margin-left:auto; margin-right:10px; }
 .lb-crests { flex:1; min-height:72px; display:flex; flex-wrap:wrap; align-content:center; justify-content:center; gap:14px; padding:12px var(--g); max-width:360px; margin:0 auto; }
 .lb-card { width:100%; max-width:520px; margin:0 auto; background:var(--ink2); border-top:3px solid var(--lime); padding:18px var(--g) calc(16px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:12px; box-shadow:var(--sh2); animation:rise .35s var(--ease) both; }
 .lb-card h2 { margin:0; font:italic 800 28px/1 var(--display); text-transform:uppercase; } .lb-card p { margin:0; font:500 12px/1.4 var(--body); color:var(--steel); }
@@ -329,6 +341,9 @@ button { font:inherit; color:inherit; border:0; background:none; cursor:pointer;
 .ch-objective { padding:14px 16px; background:rgba(163,245,34,.09); border:1px solid rgba(163,245,34,.24); border-radius:9px; }
 .ch-objective span { display:block; margin-bottom:6px; color:var(--lime); font:700 10px/1 var(--body); letter-spacing:.13em; text-transform:uppercase; }
 .ch-objective b { display:block; color:#fff; font:700 clamp(18px,3vw,23px)/1.2 var(--body); }
+.ch-reward { display:flex; align-items:center; gap:8px; padding:8px 11px; border-left:3px solid var(--lime); background:rgba(163,245,34,.1); color:var(--dim); font:500 12px/1.3 var(--body); }
+.ch-reward img { width:26px; height:26px; flex:none; }
+.ch-reward b { color:var(--lime); }
 .ch-situation { display:grid; grid-template-columns:.7fr 1fr 1.5fr; align-items:center; padding:14px 4px; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
 .ch-situation > div { display:flex; min-height:40px; flex-direction:column; justify-content:center; gap:5px; padding:0 12px; border-right:1px solid var(--line); }
 .ch-situation > div:first-child { padding-left:0; }

@@ -10,6 +10,7 @@ import { compareReads } from '../hud/compare';
 import { readName } from '../hud/diagrams';
 import type { Club } from '../hud/crest';
 import { load, update, reset, nextSeason } from './store';
+import { awardMatch, coinBalance, dailyChallengeRewardId, type CoinReward } from './rewards';
 import { $, crest, icon, lum, onColour, shirt, toast } from './ui';
 import { wordmark, WORDMARK_LIGHT } from './wordmark';
 import { settleMatch, shortTx, useSettler, type SettleInput } from '../chain/settle';
@@ -54,6 +55,8 @@ let freeNow: number | null = null;
 /** A config-driven challenge (`/play/challenge/slug`, shared from the board): no league writes, no free-play meter. */
 const challengePathSlug = location.pathname.match(/^\/play\/challenge\/([^/]+)\/?$/)?.[1] ?? null;
 let challengeNow: Scenario | null = q.has('challenge') ? bySlug(q.get('challenge')) : bySlug(challengePathSlug);
+let activeDailyRewardId: string | null = null;
+let activeRewardUserId: string | null = null, rewardSyncGeneration = 0;
 /** A season pass holder has the league; everyone else sees the home overlay. A demo pass stops counting once real keys exist. */
 const holder = () => { const p = load().pass; return !!p && (account.demo || !p.demo); };
 /** On-chain play: league matches of a signed-in pass holder whose Privy wallet exists. Free play and demo mode never touch the chain. */
@@ -111,7 +114,7 @@ const screen = (html: string, env = 'home'): HTMLElement => { const d = document
 function hub(): HTMLElement {
   const c = load().club ? me() : null, tabs: [Route, string, keyof typeof import('./ui').ICON][] = [['home', 'Home', 'home'], ['play', 'Play', 'play'], ['club', 'Club', 'club'], ['ranks', 'Table', 'ranks']];
   const body = { home, play, club, ranks, formation: () => '', versus: () => '', match: () => '', free: () => '', challenge: () => '' }[route](), sub = route === 'home' && c ? `<small>Season ${seasonNo()} · ${done() ? 'Complete' : `Matchday ${two(round() + 1)}`}</small>` : '';
-  return screen(`<header class="top"><img class="brand" src="${WORDMARK_LIGHT}" alt="ZAP" draggable="false">${c ? crest(c, 40) : ''}<div class="nm">${c?.name ?? ''}${sub}</div><button class="gear" data-a="settings" aria-label="Settings">${icon('gear', 22)}</button></header>
+  return screen(`<header class="top"><img class="brand" src="${WORDMARK_LIGHT}" alt="ZAP" draggable="false">${c ? crest(c, 40) : ''}<div class="nm">${c?.name ?? ''}${sub}</div>${coinPill()}<button class="gear" data-a="settings" aria-label="Settings">${icon('gear', 22)}</button></header>
     <main class="view">${body}</main>
     <nav class="tabs">${tabs.map(([r, l, i]) => `<button class="${r === route ? 'on' : ''}" data-a="tab" data-r="${r}">${icon(i)}<span>${l}</span></button>`).join('')}<div class="rail-foot">Play<i>•</i>Plan<i>•</i>Win</div></nav>`, route);
 }
@@ -123,6 +126,93 @@ const two = (n: number) => String(n).padStart(2, '0');
 
 const outcomeOf = (r: { you: number; them: number }) => outcome(r);
 const seasonResults = () => load().results.filter(r => r.season === load().season.no);
+function visibleCoinBalance(save = load()): number {
+  return coinBalance(visibleRewardLedger(save));
+}
+function visibleRewardLedger(save = load()): CoinReward[] {
+  if (!save.rewardOwner) return mergeRewardLedgers(save.rewards, save.guestRewards ?? []);
+  return activeRewardUserId === save.rewardOwner ? mergeRewardLedgers(save.rewards, save.guestRewards ?? []) : save.guestRewards ?? [];
+}
+function mergeRewardLedgers(remote: CoinReward[], local: CoinReward[]): CoinReward[] {
+  const merged = new Map(remote.map(reward => [reward.id, reward]));
+  for (const reward of local) if (!merged.has(reward.id)) merged.set(reward.id, reward);
+  return [...merged.values()];
+}
+function refreshCoinViews(): void {
+  const balance = visibleCoinBalance(), text = balance.toLocaleString();
+  document.querySelectorAll('.coin-balance').forEach(el => {
+    const number = el.querySelector('b'); if (number) number.textContent = text;
+    el.setAttribute('aria-label', `${text} ZAP Coins`);
+  });
+  document.querySelectorAll('.coin-earned > span').forEach(el => { el.textContent = `Balance ${text}`; });
+  document.querySelectorAll('.coin-record > div:first-child b').forEach(el => { el.textContent = text; });
+  const completed = visibleRewardLedger().filter(reward => reward.kind === 'match').length;
+  document.querySelectorAll('.coin-record > div:nth-child(2) b').forEach(el => { el.textContent = String(completed); });
+}
+async function syncCoinAccount(): Promise<void> {
+  if (account.demo) return;
+  const userId = await account.analyticsUserId();
+  if (!userId) throw new Error('No signed-in Privy user was found');
+  const generation = ++rewardSyncGeneration, saved = load();
+  const accountClaims = saved.rewardOwner === userId ? saved.rewards : saved.rewardCaches?.[userId] ?? [];
+  const guestClaims = saved.rewardOwner ? saved.guestRewards ?? [] : mergeRewardLedgers(saved.rewards, saved.guestRewards ?? []);
+  const claims = mergeRewardLedgers(accountClaims, guestClaims);
+  update(s => {
+    if (s.rewardOwner && s.rewardOwner !== userId) {
+      s.rewardCaches = { ...s.rewardCaches, [s.rewardOwner]: mergeRewardLedgers(s.rewardCaches?.[s.rewardOwner] ?? [], s.rewards) };
+    } else if (!s.rewardOwner) {
+      s.guestRewards = mergeRewardLedgers(s.rewards, s.guestRewards ?? []);
+    }
+    s.rewards = s.rewardOwner === userId ? s.rewards : s.rewardCaches?.[userId] ?? [];
+    s.rewardOwner = userId;
+  });
+  activeRewardUserId = userId;
+  refreshCoinViews();
+  const remote = await account.syncCoinRewards(claims);
+  if (generation !== rewardSyncGeneration || activeRewardUserId !== userId) return;
+  update(s => {
+    const local = s.rewardOwner === userId ? mergeRewardLedgers(s.rewards, s.guestRewards ?? []) : [];
+    s.rewards = mergeRewardLedgers(remote, local);
+    s.guestRewards = [];
+    if (s.rewardCaches) {
+      delete s.rewardCaches[userId];
+      if (!Object.keys(s.rewardCaches).length) delete s.rewardCaches;
+    }
+    s.rewardOwner = userId;
+  });
+  refreshCoinViews();
+}
+function syncCoinAccountInBackground(): void {
+  if (!activeRewardUserId) return;
+  void syncCoinAccount().catch(error => {
+    console.warn('[ZAP rewards] Cloud sync failed', error);
+    toast('Coins are saved on this device. Cloud sync failed; it will retry.');
+  });
+}
+function addMatchRewards(save: ReturnType<typeof load>, matchId: string, score: { you: number; them: number }, daily?: { id: string; cleared: boolean }): CoinReward[] {
+  const accountLedger = !!activeRewardUserId && save.rewardOwner === activeRewardUserId;
+  const guestLedger = !accountLedger && !!save.rewardOwner;
+  const ledger = guestLedger ? save.guestRewards ?? [] : save.rewards;
+  const result = awardMatch(ledger, matchId, score, daily);
+  if (guestLedger) save.guestRewards = result.ledger;
+  else save.rewards = result.ledger;
+  return result.earned;
+}
+function creditMatchRewards(matchId: string, score: { you: number; them: number }, daily?: { id: string; cleared: boolean }): { earned: CoinReward[]; balance: number } {
+  let earned: CoinReward[] = [];
+  const saved = update(s => { earned = addMatchRewards(s, matchId, score, daily); });
+  if (earned.length) syncCoinAccountInBackground();
+  return { earned, balance: visibleCoinBalance(saved) };
+}
+function rewardNotice(earned: CoinReward[], balance: number): string {
+  if (!earned.length) return '';
+  const total = earned.reduce((sum, reward) => sum + reward.coins, 0);
+  return `<div class="coin-earned" role="status"><img src="/brand/zap-coin.svg" alt="" draggable="false"><div><b>+${total} ZAP COINS</b><small>${earned.map(reward => `${reward.label} +${reward.coins}`).join(' · ')}</small></div><span>Balance ${balance.toLocaleString()}</span></div>`;
+}
+function coinPill(): string {
+  const balance = visibleCoinBalance();
+  return `<span class="coin-balance" aria-label="${balance} ZAP Coins"><img src="/brand/zap-coin.svg" alt="" draggable="false"><span><b>${balance.toLocaleString()}</b><small>ZAP COINS</small></span></span>`;
+}
 /** The two signals for the compact report: reads won and the peak momentum LEVEL (clamped like the engine's, so the % stays honest). */
 export interface Sig { rw: number; rt: number; mp: number; kr?: string; late?: boolean }
 function sigOf(d: FullTime): Sig {
@@ -212,10 +302,11 @@ function play(): string {
 }
 
 function club(): string {
-  const c = me(), s = load(), w = s.results.filter(r => r.you > r.them).length, d = s.results.filter(r => r.you === r.them).length, l = s.results.length - w - d;
+  const c = me(), s = load(), w = s.results.filter(r => r.you > r.them).length, d = s.results.filter(r => r.you === r.them).length, l = s.results.length - w - d, completed = visibleRewardLedger(s).filter(reward => reward.kind === 'match').length;
   return `<div class="card dossier">${crest(c, 84)}<div><div class="d">${c.name}</div><div class="soon code" style="margin-top:8px">${c.identity}</div></div><span class="serial">${c.line}</span></div>
   <div class="h2">Kit</div><div class="card kitcard">${shirt(c)}<div class="swatches">${[c.color, c.secondary, c.accent].map(k => `<i style="--c:${k}"></i>`).join('')}</div></div>
   <div class="h2">Record</div><div class="stats"><div><b>${s.results.length}</b><span>Played</span></div><div><b>${w}</b><span>Won</span></div><div><b>${d}</b><span>Drawn</span></div><div><b>${l}</b><span>Lost</span></div></div><div class="stats" style="margin-top:8px"><div><b>${s.titles}</b><span>Titles</span></div><div style="grid-column:span 3"><b>${s.form}</b><span>${FORMATIONS[s.form].identity}</span></div></div>
+  <div class="stats coin-record" style="margin-top:8px"><div><b>${visibleCoinBalance(s).toLocaleString()}</b><span>ZAP Coins</span></div><div style="grid-column:span 3"><b>${completed}</b><span>Rewarded matches</span></div></div>
   <div style="margin-top:10px"><button class="btn ghost" style="width:100%" data-a="formation">Change formation</button></div>
   ${s.results.length ? `<div class="h2">History</div><div class="hist">${s.results.slice(-7).reverse().map(r => `<div>${crest(asOpp(clubById(r.opp)), 26)}<span>${clubById(r.opp).name}</span><span class="sc ${r.you > r.them ? 'w' : r.you < r.them ? 'l' : ''}">${r.you} – ${r.them}</span>${r.tx ? '<span class="rec" title="Recorded">✓</span>' : ''}</div>`).join('')}</div>` : ''}
   <div class="h2">Account <small>Season pass</small></div><div class="card addr">${s.pass?.demo ? 'Demo account: no Starknet address.' : s.pass?.address ?? 'Starknet address not ready yet.'}</div>`;
@@ -284,7 +375,7 @@ function freeVersus(): string {
 /* ---------- home overlay: free play or season pass ---------- */
 function lobby(): string {
   const f = readFree(), n = left(f), wait = refillIn(f, Date.now());
-  return `<div class="lobby"><header class="lb-top"><img src="${WORDMARK_LIGHT}" alt="ZAP" draggable="false"><button class="gear" data-a="settings" aria-label="Settings">${icon('gear', 22)}</button></header>
+  return `<div class="lobby"><header class="lb-top"><img src="${WORDMARK_LIGHT}" alt="ZAP" draggable="false">${coinPill()}<button class="gear" data-a="settings" aria-label="Settings">${icon('gear', 22)}</button></header>
   <div class="lb-crests">${ECOSYSTEMS.map(e => crest(e, 52)).join('')}</div>
   <div class="lb-card"><h2>How do you want to play?</h2>
     <button class="lb-opt" data-a="free" ${n ? '' : 'disabled'}><b>Play free</b><span>${FREE_MATCHES} quick matches a day with clubs drawn for you.</span><em>${n ? `${n} of ${FREE_MATCHES} ready` : `Refills in <i data-count>${clock(wait)}</i>`}</em></button>
@@ -341,6 +432,7 @@ async function startMatch(): Promise<void> {
 async function startChallenge(): Promise<void> {
   if (kicking || !challengeNow) return;
   const sc = challengeNow, my = load().club ? me() : clubById('avnu');
+  activeDailyRewardId = sc.slug === dailyScenario().slug ? dailyChallengeRewardId(new Date(), sc.slug) : null;
   const p = new URLSearchParams({ club: my.id, opp: sc.opponent, form: sc.formation, scenario: sc.slug, md: 'CHL', seed: String(1 + Math.floor(Math.random() * 1e6)) });
   if (load().mute) p.set('mute', '1'); for (const k of ['tier', 'fast', 'debug']) if (q.has(k)) p.set(k, q.get(k)!);
   await launchMatch(p, false);
@@ -349,11 +441,13 @@ async function startChallenge(): Promise<void> {
 /** The challenge launch screen: one objective, the starting score, and one obvious next action. */
 function challengeScreen(): string {
   const sc = challengeNow!, my = load().club ? me() : clubById('avnu'), e = clubById(sc.opponent), o = asOpp(e, my.color);
+  const dailyReward = sc.slug === dailyScenario().slug;
   return `<header class="top ch-nav"><button class="back" data-a="chexit">${icon('back', 18, true)} Challenges</button><span>MISSION BRIEFING</span></header>
   <main class="view"><section class="ch">
     <span class="ch-kick">CHALLENGE · ${sc.turns} READS</span>
     <h1>${sc.title}</h1>
     <div class="ch-objective"><span>Your mission</span><b>${sc.win.label}</b></div>
+    ${dailyReward ? `<div class="ch-reward"><img src="/brand/zap-coin.svg" alt="" draggable="false"><span>Clear today's daily mission for <b>+15 ZAP Coins</b></span></div>` : ''}
     <div class="ch-situation">
       <div><small>Starts</small><b>${sc.start.minute}'</b></div>
       <div class="ch-start-score"><small>Score</small><b>${sc.start.you}–${sc.start.them}</b></div>
@@ -371,9 +465,10 @@ window.addEventListener('message', ev => {
     window.setTimeout(() => { route = 'match'; render(); host!.style.cssText = 'z-index:20'; frame!.classList.add('on'); }, 250); }
   if (d.zap === 'turn') track('turn_committed', { read: d.read ?? '', carried: !!d.carried, turn: d.turn ?? 0, mode: freeNow !== null ? 'free' : challengeNow ? 'challenge' : 'league', scenario: challengeNow?.slug ?? '' });
   if (d.zap === 'chainerror') { leaveMatch(); go('versus', false); toast('Lost connection to the opponent. That match was not saved.'); }
-  if (d.zap === 'fulltime') { const ft = d as unknown as FullTime, mode = freeNow;
+  if (d.zap === 'fulltime') { const ft = d as unknown as FullTime, mode = freeNow, dailyRewardId = ft.scenario ? activeDailyRewardId : null;
+    if (ft.scenario) activeDailyRewardId = null;
     track('match_completed', { mode: ft.scenario ? 'challenge' : mode !== null ? 'free' : 'league', scenario: ft.scenario?.slug ?? '', you: ft.you, them: ft.them, outcome: ft.you > ft.them ? 'win' : ft.you < ft.them ? 'loss' : 'draw', reads_won: ft.turns.filter(x => x.w === 'you').length, turns: ft.turns.length, early: ft.early });
-    window.setTimeout(() => (ft.scenario ? showChallengeResult(ft) : mode === null ? showResult(ft) : showFreeResult(ft, mode)), ft.early ? 300 : 1400); }
+    window.setTimeout(() => (ft.scenario ? showChallengeResult(ft, dailyRewardId) : mode === null ? showResult(ft) : showFreeResult(ft, mode)), ft.early ? 300 : 1400); }
 });
 
 /** Match stats from the turn log: duels, momentum swing, key moments. All derived from what actually happened, nothing invented. */
@@ -415,13 +510,22 @@ function showResult(d: FullTime): void {
   const c = me(), s = load(), r = round(), matchId = `${c.id}-${s.season.seed}-${r}`;
   if (done() || s.results.some(x => x.id === matchId)) return;
   const e = rivalIn(r), o = asOpp(e), sig = sigOf(d);
-  update(v => { v.season.rounds.push(playRound(v.season.seed, r, c.id, d)); v.results.push({ opp: e.id, you: d.you, them: d.them, at: Date.now(), season: v.season.no, round: r, id: matchId, early: d.early, sig }); if (done() && table(v.season.rounds)[0].id === c.id) v.titles++; });
+  let earned: CoinReward[] = [];
+  update(v => {
+    v.season.rounds.push(playRound(v.season.seed, r, c.id, d));
+    v.results.push({ opp: e.id, you: d.you, them: d.them, at: Date.now(), season: v.season.no, round: r, id: matchId, early: d.early, sig });
+    earned = addMatchRewards(v, `league:${matchId}`, d);
+    if (done() && table(v.season.rounds)[0].id === c.id) v.titles++;
+  });
+  if (earned.length) syncCoinAccountInBackground();
+  const rewardHtml = rewardNotice(earned, visibleCoinBalance());
   const rows = table(load().season.rounds), pos = positionOf(rows, c.id), over = done(), next = over ? null : rivalIn();
   matchCard(d, e);
   mcard = { matchId, club: c, opp: e, you: d.you, them: d.them, kicker: `Matchday ${two(r + 1)} • FT`, headline: verdictLine(d.you, d.them, sig), sub: `${c.name} v ${e.name} · Starknet League`, readsWon: sig.rw ?? 0, readsTotal: sig.rt ?? 0, momentumPeak: sig.mp ?? 0, keyRead: sig.kr, formation: s.form, sponsor: sponsorFor('STARKNET') };
   const el = document.createElement('div'); el.className = 'result'; el.style.setProperty('--them', o.color);
   el.innerHTML = `<div class="paper ft"><div class="stripe"></div><div class="mast"><span>Matchday ${two(r + 1)}</span><span>${d.early ? 'Simulated' : d.stoppage ? `90+${d.stoppage}'` : "90'"} · Full time</span></div><div class="hl">${mcard.headline}</div>
   <div class="scoreline">${crest(onPaper(c), 54)}<div class="sc">${d.you} – ${d.them}</div>${crest(onPaper(o), 54)}</div><div id="settle" class="settlerow">${settleView({ s: d.chain || devSettle ? 'wait' : 'off' })}</div>
+  ${rewardHtml}
   <div class="meta">${commentary(load().season.rounds, c.id)}</div>
   <div class="trio"><div><small>Reads</small><b>${sig.rw ?? 0}/${sig.rt ?? 0}</b></div><div><small>Peak momentum</small><b>+${sig.mp ?? 0}%</b></div><div><small>Next</small><b>${next ? next.name : 'Done'}</b></div></div>
   ${standings(rows)}
@@ -437,11 +541,12 @@ function showResult(d: FullTime): void {
 function showFreeResult(d: FullTime, i: number): void {
   if (document.querySelector('.result') || !frame) return;
   const { c, e, o } = freeFixture(i); scoreFree(i, d.you, d.them);
-  const f = readFree(), more = left(f) > 0;
+  const f = readFree(), more = left(f) > 0, reward = creditMatchRewards(`free:${f.since}:${i}`, d);
   const el = document.createElement('div'); el.className = 'result'; el.style.setProperty('--them', o.color);
   const join = `<button class="btn" data-a="join">Continue with social login</button><div class="meta join">Join the Starknet League with your own club.</div>`;
   el.innerHTML = `<div class="paper ft"><div class="stripe"></div><div class="mast"><span>Free play · ${i + 1} of ${FREE_MATCHES}</span><span>${d.early ? 'Simulated' : d.stoppage ? `90+${d.stoppage}'` : "90'"} · Full time</span></div><div class="hl">${headline(d.you, d.them, c.name, e.name)}</div>
   <div class="scoreline">${crest(onPaper(c), 54)}<div class="sc">${d.you} – ${d.them}</div>${crest(onPaper(o), 54)}</div>
+  ${rewardNotice(reward.earned, reward.balance)}
   ${more ? `<button class="btn" data-a="freenext">Play match ${f.played + 1}</button><button class="btn ghost" data-a="join">Join the Starknet League</button>` : `<div class="meta">That’s today’s free play. It refills in <b data-count>${clock(refillIn(f, Date.now()))}</b>.</div>${join}`}
   <button class="btn ghost" data-a="sharecard">Share match card</button><button class="btn ghost" data-a="copylink">Copy link</button>
   ${statsBlock(d, onPaper(c), onPaper(o))}
@@ -452,9 +557,10 @@ function showFreeResult(d: FullTime, i: number): void {
   mcard = { matchId: `free-${i + 1}-${Date.now().toString(36)}`, club: c, opp: e, you: d.you, them: d.them, kicker: `Free play • Match ${i + 1}`, headline: headline(d.you, d.them, c.name, e.name), sub: `${c.name} v ${e.name} · Free play`, readsWon: sig.rw ?? 0, readsTotal: sig.rt ?? 0, momentumPeak: sig.mp ?? 0, keyRead: sig.kr, formation: '4-3-3' };
 }
 /** Full time on a challenge: the verdict against the win condition, the two signals, share + replay. */
-function showChallengeResult(d: FullTime): void {
-  const sc = challengeNow; if (!sc || !d.scenario) return;
+function showChallengeResult(d: FullTime, dailyId: string | null): void {
+  const sc = challengeNow; if (!sc || !d.scenario || document.querySelector('.result') || !frame) return;
   const my = load().club ? me() : clubById('avnu'), e = clubById(sc.opponent), o = asOpp(e, my.color), sig = sigOf(d), won = d.scenario.won;
+  const reward = creditMatchRewards(`challenge:${sc.slug}:${d.seed}`, d, dailyId ? { id: dailyId, cleared: won } : undefined);
   mcard = { matchId: `${my.id}-vs-${e.id}-${sc.slug}`, club: my, opp: e, you: d.you, them: d.them, kicker: `${sc.title} • ${sc.start.minute}' START`, headline: won ? 'Mission complete' : 'Mission not complete', sub: d.scenario.label, readsWon: sig.rw ?? 0, readsTotal: sig.rt ?? 0, momentumPeak: sig.mp ?? 0, keyRead: sig.kr, formation: sc.formation, sponsor: sc.sponsor, challenge: { slug: sc.slug, label: sc.win.label, won } };
   const el = document.createElement('div'); el.className = 'result challenge-result'; el.style.setProperty('--them', o.color);
   el.innerHTML = `<div class="paper ft"><div class="stripe"></div><div class="mast"><span>${sc.title}</span><span>${d.stoppage ? `90+${d.stoppage}'` : "90'"} · Full time</span></div><div class="hl">${won ? 'Mission complete' : 'Mission not complete'}</div>
@@ -464,6 +570,7 @@ function showChallengeResult(d: FullTime): void {
     <span class="cert-stamp" aria-hidden="true">PASS</span>
   </div>` : ''}
   <div class="scoreline">${crest(onPaper(my), 54)}<div class="sc">${d.you} – ${d.them}</div>${crest(onPaper(o), 54)}</div>
+  ${rewardNotice(reward.earned, reward.balance)}
   <div class="meta ${won ? 'won' : 'lost'}"><b>Your mission:</b> ${sc.win.label}</div>
   <div class="trio"><div><small>Reads</small><b>${sig.rw ?? 0}/${sig.rt ?? 0}</b></div><div><small>Peak momentum</small><b>+${sig.mp ?? 0}%</b></div><div><small>Start</small><b>${sc.start.you}–${sc.start.them} · ${sc.start.minute}'</b></div></div>
   <button class="btn challenge-replay" data-a="challengeagain">${won ? 'Replay mission' : 'Try again'}</button>
@@ -527,6 +634,10 @@ async function joined(returnRoute?: Route): Promise<void> {
   track('sign_in_completed');
   leaveMatch(); document.querySelector('.sheet')?.remove();
   update(x => { x.pass = { demo: account.demo, ...(x.pass?.demo === account.demo ? { address: x.pass.address } : {}) }; });
+  await syncCoinAccount().catch(error => {
+    console.warn('[ZAP rewards] Could not sync after sign-in', error);
+    toast('Could not sync ZAP Coins. They will retry when you reconnect.');
+  });
   go(returnRoute ?? 'home', false);
   if (returnRoute && load().club && !needsWallet()) { toast('Welcome back'); return; }
   // A season already under way keeps its club.
@@ -575,6 +686,7 @@ function pickSheet(): void {
   label(); wallet();
 }
 async function leaveAccount(): Promise<void> {
+  activeRewardUserId = null; rewardSyncGeneration++;
   await account.signOut(); resetIdentity(); making = null; chain.resetChain(); update(x => { delete x.pass; });
   document.querySelector('.sheet')?.remove(); leaveMatch(); go('home', false);
 }
@@ -647,7 +759,14 @@ async function boot(): Promise<void> {
     return;
   }
   await intro();
-  if (holder() && !account.demo) await identifyAccount();
+  if (holder() && !account.demo) {
+    await identifyAccount();
+    await syncCoinAccount().catch(error => {
+      console.warn('[ZAP rewards] Could not restore signed-in balance', error);
+      toast('Could not sync ZAP Coins. They will retry when you reconnect.');
+    });
+    if (!challengeNow) render();
+  }
   if (challengeNow) track('challenge_link_opened', { slug: challengeNow.slug, from: q.get('from') ?? 'link' });
   if (challengeNow) { route = 'challenge'; render(); } else if (holder() && (!load().club || needsWallet())) pickSheet();
   else if (chainReady() && chain.hasUnsettled()) void chain.settleWithRetries().catch(e => console.warn('settle on boot', e)); // the tab was closed before the result was recorded

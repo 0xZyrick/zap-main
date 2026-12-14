@@ -4,6 +4,7 @@
  *  Without `VITE_PRIVY_APP_ID` the app runs in DEMO mode: a practice account on this device, no wallet and no address. */
 import type { WalletInterface } from 'starkzap';
 import { CHAIN } from './config';
+import { validCoinReward, type CoinReward } from '../app/rewards';
 
 const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
 const APP_ID = env.VITE_PRIVY_APP_ID, CLIENT_ID = env.VITE_PRIVY_CLIENT_ID;
@@ -63,6 +64,25 @@ async function token(): Promise<string> {
   const t = await (await privy()).getAccessToken();
   if (!t) throw new Error('Your sign-in has expired. Sign in again.');
   return t;
+}
+export async function syncCoinRewards(claims: CoinReward[]): Promise<CoinReward[]> {
+  const response = await fetch('/api/rewards', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ claims }),
+  });
+  let payload: unknown;
+  try { payload = await response.json(); }
+  catch { throw new Error(`Reward service returned an invalid response (${response.status})`); }
+  if (!response.ok) {
+    const message = payload && typeof payload === 'object' && 'error' in payload && typeof payload.error === 'string'
+      ? payload.error : `Reward service replied ${response.status}`;
+    throw new Error(message);
+  }
+  if (!payload || typeof payload !== 'object' || !('rewards' in payload) || !Array.isArray(payload.rewards) || !payload.rewards.every(validCoinReward)) {
+    throw new Error('Reward service returned invalid coin data');
+  }
+  return payload.rewards;
 }
 let wallet: Promise<WalletInterface> | null = null;
 /** The Starkzap wallet for the signed-in player. Creates the Privy Starknet wallet the first time. Use this for all chain calls. */

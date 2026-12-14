@@ -20,7 +20,10 @@ export async function walletIdOf(userId) {
   return { id: user.custom_metadata?.starknetWalletId ?? null, metadata: user.custom_metadata ?? {} };
 }
 
-export const bodyOf = req => typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body ?? {});
+export const bodyOf = req => {
+  if (typeof req.body !== 'string') return req.body ?? {};
+  try { return JSON.parse(req.body || '{}'); } catch { throw fail(400, 'Invalid JSON body'); }
+};
 
 /** Wraps an endpoint: POST only, Privy keys required, player must be signed in. */
 export const endpoint = fn => async (req, res) => {

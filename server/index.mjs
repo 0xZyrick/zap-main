@@ -6,6 +6,7 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PrivyClient } from '@privy-io/node';
+import { syncRewardClaims, validateRewardClaims } from '../api/_rewards.js';
 
 const { PRIVY_APP_ID, PRIVY_APP_SECRET, PORT = '8787' } = process.env;
 const privy = PRIVY_APP_ID && PRIVY_APP_SECRET ? new PrivyClient({ appId: PRIVY_APP_ID, appSecret: PRIVY_APP_SECRET }) : null;
@@ -15,7 +16,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 const send = (res, status, body) => { res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); };
 async function body(req) {
   let s = '';
-  for await (const chunk of req) { s += chunk; if (s.length > 2048) throw Object.assign(new Error('Body too large'), { status: 413 }); }
+  for await (const chunk of req) { s += chunk; if (s.length > 1_000_000) throw Object.assign(new Error('Body too large'), { status: 413 }); }
   try { return JSON.parse(s || '{}'); } catch { throw Object.assign(new Error('Bad JSON'), { status: 400 }); }
 }
 /** Who is asking, from the Privy access token. */
@@ -35,6 +36,12 @@ async function api(req, res, path) {
   if (!privy) return send(res, 503, { error: 'PRIVY_APP_ID and PRIVY_APP_SECRET are not set' });
   if (req.method !== 'POST') return send(res, 405, { error: 'POST only' });
   const { token, userId } = await signedIn(req);
+  if (path === '/api/rewards') {
+    const request = await body(req);
+    const { claims } = request ?? {};
+    const rewards = await syncRewardClaims(userId, validateRewardClaims(claims));
+    return send(res, 200, { rewards });
+  }
   if (path === '/api/wallet/starknet') {
     const w = (await walletsOf(userId))[0] ?? await privy.wallets().create({ chain_type: 'starknet', owner: { user_id: userId }, idempotency_key: `starknet-${userId}` });
     return send(res, 200, { walletId: w.id, publicKey: w.public_key });
